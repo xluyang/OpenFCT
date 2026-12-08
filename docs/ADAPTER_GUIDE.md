@@ -110,6 +110,18 @@ python -m openfct.cli --cases-dir my_cases --case MY-001 \
 `open()`、`send()`、`recv(timeout)`、`close()`；关闭应可重复调用。真实协议的
 串口、网络或厂商命令只放在自己的适配器中。
 
+仓库里已有 `SshChannel` 参考适配器（可选依赖 paramiko）：
+
+```python
+from openfct import SshChannel, Session, SessionOptions
+
+channel = SshChannel("10.0.0.2", user="root", password="...")
+session = Session(SessionOptions(...), channel=channel)
+```
+
+它按行执行 `send()` 里的命令、`recv()` 取回全部输出，`recv_until()` 同样可用。
+为便于接入，默认接受未知主机密钥；生产环境请改用自己的 host key 策略。
+
 设备按行输出时，不要假设一次 `recv()` 就是完整一行——串口和网络数据经常分片
 到达。框架在四个动作之上提供了 `ctx.recv_until(terminator="\n", timeout=3.0)`，
 它会持续读取直到凑出完整行（`MEASURE` 行、命令响应都适用），行尾之后的残余

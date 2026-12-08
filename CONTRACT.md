@@ -76,7 +76,7 @@ class DemoCase(BaseCase):
 
 **路径 B：结果行判定（兼容旧脚本）** — 未配判据时，按板端汇总区行首
 `name PASS|FAIL detail` 判定；过程行 `[PASS]` 与失败明细 `✗` 不参与。
-该路径依赖板端 `harness.sh` 的参考实现，尚在阶段 2。
+该路径依赖板端 `harness.sh` 参考实现（`examples/target_scripts/_lib/harness.sh`）。
 
 ### 成熟度
 
@@ -121,8 +121,9 @@ class Channel:
 
 ### 成熟度
 
-🚧 接口已定义，内置 `NullChannel` / `MockChannel` 供离线自检；
-真实硬件适配器由适配者提供，第二套硬件验证尚未做。
+🚧 接口已定义，内置 `NullChannel` / `MockChannel` 供离线自检，
+`SshChannel` 为参考适配器（paramiko 可选依赖）；真实硬件适配器由适配者
+提供，第二套硬件验证尚未做。
 
 ---
 
@@ -158,6 +159,7 @@ measure "count=4" "value=42"
 # → MEASURE {"schema":1,"case":"DEMO-001","metrics":{"count":4,"value":42}}
 
 res "demo_result" PASS "采集完成"
+on_exit "还原现场"          # 退出时执行，后注册先执行
 finish
 ```
 
@@ -183,7 +185,7 @@ target_scripts/
 
 ✅ schema 1 解析、判据计算、缺失/`null` 判 FAIL 已实现并有单测；
 `Session.run()` 会把用例 transcript 自动喂给判据引擎，无需用例手动调用。
-板端 `harness.sh` 参考实现在阶段 2。
+板端 `harness.sh` 参考实现已落地于 `examples/target_scripts/_lib/harness.sh`。
 
 ---
 

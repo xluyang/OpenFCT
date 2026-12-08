@@ -21,7 +21,8 @@
 ## 阶段 2：参考适配示例（不绑定具体硬件）
 
 - ✅ 虚拟数据示例 `DEMO-001` + 模拟通道 `MockChannel`
-- ⬜ `target_scripts/_lib/harness.sh` 板端参考实现
+- ✅ `SshChannel` 参考适配器 + 假 SSH 离线单测（paramiko 可选依赖）
+- ✅ `examples/target_scripts/_lib/harness.sh` 板端参考实现（含 `on_exit` 清理钩子）
 - ✅ config 参数 schema 声明 + 开跑前校验器（见 [CONFIG_CONTRACT.md](CONFIG_CONTRACT.md)）
 - ✅ 配置中凭据使用本地覆盖文件，主配置只留占位符
 
@@ -34,7 +35,7 @@
 
 ## 阶段 4：健壮性
 
-- ⬜ `harness` 用 `trap EXIT` 强制恢复现场
+- ✅ `harness` 用 `trap EXIT` 强制恢复现场（`on_exit` 注册，后注册先执行）
 - ⬜ 超时归因：区分脚本内部 timeout 与主机 timeout
 - ⬜ 互不抢资源的 case 并行调度（资源锁已在注册表中声明）
 - ⬜ 内嵌解释器代码抽成同目录可单测脚本

@@ -14,6 +14,7 @@ from .registry import REGISTRY, discover_cases, plan_cases, register, select_cas
 from .runner import Runner
 from .schema import Param, resolve_params, validate_case_config
 from .session import Plan, RunResult, Session, SessionOptions
+from .ssh_channel import SshChannel
 
 __version__ = "0.1.0.dev0"
 
@@ -28,6 +29,7 @@ __all__ = [
     "NullChannel",
     "Param",
     "Runner",
+    "SshChannel",
     "Session",
     "SessionOptions",
     "Plan",
