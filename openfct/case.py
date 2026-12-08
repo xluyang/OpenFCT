@@ -41,6 +41,12 @@ class CaseContext:
         self.transcript.append(("RECV", out))
         return out
 
+    def recv_until(self, terminator: str = "\n", timeout: float = 1.0) -> str:
+        """读到完整一行为止；transcript 只记完整行，分片重组由 Channel 负责。"""
+        out = self.channel.recv_until(terminator, timeout)
+        self.transcript.append(("RECV", out))
+        return out
+
     def check(self, name: str, ok: bool, detail: str = "") -> bool:
         entry = Check(name=name, ok=bool(ok), detail=detail)
         self.checks.append(entry)

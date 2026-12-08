@@ -49,6 +49,10 @@ python -m openfct.cli --cases-dir examples/cases --all \
 对应关系：`DEMO-001` 演示 case 参数和 `ctx.check()`；`DEMO-002` 演示通道收发；
 `DEMO-003` 演示设备只上报事实、主机按 config 判定。
 
+注意：上面 `--mock` 示例里的 MEASURE 串没有换行符，因此 `recv_until` 会等到
+超时后返回已收到的部分——这正好演示了“无换行时返回部分数据”的语义。真实设备
+按行输出时末尾带换行，读取会立即返回完整行。
+
 ## 2. 写一条自己的 case
 
 在自己的 case 目录新建 Python 文件：
@@ -65,7 +69,7 @@ class SamplingCase(BaseCase):
 
     def run(self, ctx) -> None:
         ctx.send("READ_SAMPLE")
-        raw = ctx.recv(timeout=3.0).strip()
+        raw = ctx.recv_until(timeout=3.0).strip()
         try:
             value = float(raw)
         except ValueError:
@@ -105,6 +109,11 @@ python -m openfct.cli --cases-dir my_cases --case MY-001 \
 `Channel` 负责主机与设备之间的 I/O，不负责业务判定。适配器需要实现
 `open()`、`send()`、`recv(timeout)`、`close()`；关闭应可重复调用。真实协议的
 串口、网络或厂商命令只放在自己的适配器中。
+
+设备按行输出时，不要假设一次 `recv()` 就是完整一行——串口和网络数据经常分片
+到达。框架在四个动作之上提供了 `ctx.recv_until(terminator="\n", timeout=3.0)`，
+它会持续读取直到凑出完整行（`MEASURE` 行、命令响应都适用），行尾之后的残余
+数据会自动保留给下一次读取。超时返回已收到的部分，由 case 决定如何处理。
 
 CLI 的 `--mock` 用于预设回复；当前 CLI 没有通用的自定义 Channel 插件加载参数。
 接入自己的适配器时，可从 Python 创建 `Session` 并注入 Channel：

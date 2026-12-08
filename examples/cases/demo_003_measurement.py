@@ -13,5 +13,6 @@ class MeasurementCase(BaseCase):
 
     def run(self, ctx) -> None:
         ctx.send("READ")
-        # 判据引擎在 case 结束后从 transcript 中解析此行并生成 ctx.check。
-        ctx.recv(timeout=1.0)
+        # 读完整一行（设备可能分多次返回）；判据引擎在 case 结束后
+        # 从 transcript 中解析 MEASURE 行并生成 ctx.check。
+        ctx.recv_until(timeout=1.0)

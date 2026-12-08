@@ -89,6 +89,7 @@ python -m openfct.cli --cases-dir my_cases --plan         # 只看计划
 | 连不上设备 | 用例应 SKIP 而非 FAIL；检查自己的 Channel 实现 |
 | 一条 case 红一片 | 确认没有用大脚本 `--only` 分发，一 case 一目录 |
 | 有测量值却判 FAIL | 检查 schema/case 是否匹配；测量为 `null` 一律 FAIL |
+| 收到的数据只有半行 | 设备输出会分片，用 `ctx.recv_until()` 读到完整行再处理 |
 | 临时目录删不掉 | SQLite 连接未关闭；框架内已用 `_connection()` 显式关闭 |
 
 契约细节见 [CONTRACT.md](../CONTRACT.md)；实现顺序见 [ROADMAP.md](ROADMAP.md)。

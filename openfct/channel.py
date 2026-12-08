@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 
 
@@ -26,6 +27,38 @@ class Channel(ABC):
     @abstractmethod
     def close(self) -> None:
         """关闭连接。必须可重入。"""
+
+    def recv_until(self, terminator: str = "\n", timeout: float = 1.0) -> str:
+        """持续读取直到出现 terminator，返回完整一行（含 terminator）。
+
+        - terminator 之后的残余数据会暂存，供下一次 recv/recv_until 先消费；
+        - 超时或设备无输出时返回已收到的部分，不回退；
+        - 不需要适配器重写：基于各自的 recv() 实现，适配器无需改动。
+        """
+        if not terminator:
+            raise ValueError("terminator 不能为空")
+        buffer = getattr(self, "_recv_until_buffer", "")
+        setattr(self, "_recv_until_buffer", "")
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        while True:
+            index = buffer.find(terminator)
+            if index >= 0:
+                end = index + len(terminator)
+                setattr(self, "_recv_until_buffer", buffer[end:])
+                return buffer[:end]
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return buffer
+                chunk = self.recv(remaining)
+            else:
+                chunk = self.recv(1.0)
+            if chunk:
+                buffer += chunk
+            elif deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    time.sleep(min(0.01, remaining))
 
     def __enter__(self) -> "Channel":
         self.open()
