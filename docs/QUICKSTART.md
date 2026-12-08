@@ -24,7 +24,7 @@ python -m hwtestkit.cli --cases-dir examples/cases --plan
 `examples/cases/demo_001.py`：
 
 ```python
-from hwtestkit import BaseCase, register
+from hwtestkit import BaseCase, Param, register
 
 @register(
     id="DEMO-001",
@@ -34,9 +34,10 @@ from hwtestkit import BaseCase, register
 )
 class DemoCase(BaseCase):
     order = 10
+    params_schema = {"value": Param(int, minimum=1)}
 
     def run(self, ctx) -> None:
-        value = int(ctx.cfg.get("demo", {}).get("value", 42))
+        value = ctx.params["value"]
         ctx.check("示例值 >= 1", value >= 1, f"value={value}")
 ```
 
@@ -47,10 +48,12 @@ class DemoCase(BaseCase):
 
 1. 在用例目录新建 `my_case.py`（下划线开头的文件会被当作模板跳过）。
 2. 用 `@register(id="MY-001", title=..., tags=(...))` 声明一条用例。
-3. 在 `run(ctx)` 里采集事实并逐条 `ctx.check()`；前置条件不满足就 `ctx.skip()`。
-4. 需要设备时实现自己的 `Channel`（`open/send/recv/close`），通过
+3. 有专属参数时用 `params_schema` 声明，配置放 `cases.MY-001.params`；
+   用例里从 `ctx.params` 取值。详见 [CONFIG_CONTRACT.md](CONFIG_CONTRACT.md)。
+4. 在 `run(ctx)` 里采集事实并逐条 `ctx.check()`；前置条件不满足就 `ctx.skip()`。
+5. 需要设备时实现自己的 `Channel`（`open/send/recv/close`），通过
    `Runner(channel, cfg)` 注入；不需要设备的用例用默认 `NullChannel` 即可。
-5. 跑单测和 `--list`，确认用例被注册。
+6. 跑单测和 `--list`，确认用例被注册；`--plan` 会顺带校验参数配置。
 
 判据驱动的用法：把阈值写进 config 的 `criteria.cases.<CASE ID>`，
 板端上报 `MEASURE` 事实行，框架用 `apply_criteria()` 逐条 `ctx.check()`。

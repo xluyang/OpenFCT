@@ -1,5 +1,9 @@
 {
-  "demo": {
-    "value": 42
+  "cases": {
+    "DEMO-001": {
+      "params": {
+        "value": 42
+      }
+    }
   }
 }

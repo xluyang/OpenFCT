@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterable, Mapping
 from .case import CaseContext
 from .channel import Channel, NullChannel
 from .models import CaseResult, SkipCase, Status
+from .schema import validate_case_config
 
 
 class Runner:
@@ -19,11 +20,13 @@ class Runner:
         *,
         stop_on_fail: bool = False,
         verbose: bool = False,
+        validate_config: bool = True,
     ) -> None:
         self.channel = channel or NullChannel()
         self.cfg = dict(cfg or {})
         self.stop_on_fail = bool(stop_on_fail)
         self.verbose = bool(verbose)
+        self.validate_config = bool(validate_config)
         self.on_result: Callable[[CaseResult], None] | None = None
         self.results: list[CaseResult] = []
 
@@ -50,9 +53,20 @@ class Runner:
         return self.results
 
     def run_one(self, cls: type) -> CaseResult:
+        started = time.monotonic()
+        if self.validate_config:
+            errors = validate_case_config(self.cfg, cls)
+            if errors:
+                return CaseResult(
+                    case_id=getattr(cls, "id", cls.__name__),
+                    title=getattr(cls, "title", cls.__name__),
+                    status=Status.ERROR,
+                    error="配置校验失败: " + "; ".join(errors),
+                    duration=time.monotonic() - started,
+                )
+
         case = cls()
         ctx = CaseContext(self.channel, self.cfg, case)
-        started = time.monotonic()
         status = Status.PASS
         error = ""
 

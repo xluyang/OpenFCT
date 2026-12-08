@@ -1,6 +1,6 @@
 """通用示例用例：不依赖任何硬件，直接用配置里的值做判定。"""
 
-from hwtestkit import BaseCase, register
+from hwtestkit import BaseCase, Param, register
 
 
 @register(
@@ -12,6 +12,10 @@ from hwtestkit import BaseCase, register
 class DemoCase(BaseCase):
     order = 10
 
+    params_schema = {
+        "value": Param(int, minimum=1, description="用于判定的示例值"),
+    }
+
     def run(self, ctx) -> None:
-        value = int(ctx.cfg.get("demo", {}).get("value", 42))
+        value = ctx.params["value"]
         ctx.check("示例值 >= 1", value >= 1, f"value={value}")

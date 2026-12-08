@@ -16,6 +16,7 @@ from .models import Status
 from .registry import REGISTRY, discover_cases, plan_cases, select_cases
 from .report import aggregate_status, render_text, save_markdown
 from .runner import Runner
+from .schema import validate_case_config
 
 
 def _default_case_dirs() -> list[Path]:
@@ -89,9 +90,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         total = sum(row["budget"] or 0 for row in rows)
         print(f"共 {len(rows)} 条，预计 {total:.0f}s")
+        config_errors = [
+            (cls.id, message)
+            for cls in cases
+            for message in validate_case_config(cfg, cls)
+        ]
+        for case_id, message in config_errors:
+            print(f"[!] {case_id} 配置错误: {message}")
         for lock, first, second in conflicts:
             print(f"[!] 资源锁冲突 {lock}: {first} / {second}")
-        return 1 if conflicts else 0
+        return 1 if (conflicts or config_errors) else 0
 
     if args.all:
         tokens: list[str] = list(REGISTRY.keys())
@@ -111,6 +119,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     if not cases:
         print("[!] 没有可执行的用例")
+        return 2
+
+    config_errors = [
+        (cls.id, message) for cls in cases for message in validate_case_config(cfg, cls)
+    ]
+    if config_errors:
+        for case_id, message in config_errors:
+            print(f"[!] {case_id} 配置错误: {message}")
         return 2
 
     channel = MockChannel(list(args.mock)) if args.mock else NullChannel()

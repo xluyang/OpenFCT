@@ -7,6 +7,7 @@ from typing import Any, Iterable, Mapping
 
 from .channel import Channel, NullChannel
 from .models import Check, SkipCase
+from .schema import resolve_params
 
 
 class CaseContext:
@@ -21,6 +22,7 @@ class CaseContext:
         self.channel = channel or NullChannel()
         self.cfg = dict(cfg or {})
         self.case = case
+        self.params = resolve_params(self.cfg, case)
         self.checks: list[Check] = []
         self.notes: list[str] = []
         self.data: dict[str, Any] = {}

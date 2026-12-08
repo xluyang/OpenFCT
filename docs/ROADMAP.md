@@ -20,7 +20,7 @@
 
 - ✅ 虚拟数据示例 `DEMO-001` + 模拟通道 `MockChannel`
 - ⬜ `target_scripts/_lib/harness.sh` 板端参考实现
-- ⬜ config schema 化 + 校验器
+- ✅ config 参数 schema 声明 + 开跑前校验器（见 [CONFIG_CONTRACT.md](CONFIG_CONTRACT.md)）
 - ✅ 配置中凭据使用本地覆盖文件，主配置只留占位符
 
 ## 阶段 3：第二套硬件验证（抽象成立的唯一证据）

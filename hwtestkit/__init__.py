@@ -6,6 +6,7 @@ from .criteria import apply_criteria, criteria_for, evaluate, parse_measures
 from .models import CaseResult, Check, SkipCase, Status
 from .registry import REGISTRY, discover_cases, plan_cases, register, select_cases
 from .runner import Runner
+from .schema import Param, resolve_params, validate_case_config
 
 __version__ = "0.1.0.dev0"
 
@@ -18,6 +19,7 @@ __all__ = [
     "Check",
     "MockChannel",
     "NullChannel",
+    "Param",
     "Runner",
     "SkipCase",
     "Status",
@@ -28,5 +30,7 @@ __all__ = [
     "parse_measures",
     "plan_cases",
     "register",
+    "resolve_params",
     "select_cases",
+    "validate_case_config",
 ]
