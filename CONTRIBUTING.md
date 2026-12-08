@@ -15,7 +15,7 @@
 ```bash
 python -m pip install -e .
 python -m unittest discover -s tests
-python -m hwtestkit.cli --selftest    # 框架自检，不碰硬件
+python -m openfct.cli --selftest    # 框架自检，不碰硬件
 ```
 
 仓库不绑定任何特定硬件。示例和单测应使用虚拟设备或模拟通道；

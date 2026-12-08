@@ -21,7 +21,7 @@ def _default_case_dirs() -> list[Path]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="hwtestkit", description="硬件测试框架")
+    parser = argparse.ArgumentParser(prog="openfct", description="硬件测试框架")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument(
         "--cases-dir", action="append", help="用例目录，可重复；默认 cases 或 examples/cases"

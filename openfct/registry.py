@@ -77,7 +77,7 @@ def discover_cases(
             resolved = str(path.resolve())
             if resolved in _LOADED_PATHS:
                 continue
-            module_name = f"hwtestkit_user_case_{abs(hash(resolved))}"
+            module_name = f"openfct_user_case_{abs(hash(resolved))}"
             try:
                 spec = importlib.util.spec_from_file_location(module_name, path)
                 if spec is None or spec.loader is None:

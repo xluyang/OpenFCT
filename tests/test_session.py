@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hwtestkit import Session, SessionOptions, Status
-from hwtestkit.registry import reset_registry
+from openfct import Session, SessionOptions, Status
+from openfct.registry import reset_registry
 
-CASE = '''from hwtestkit import BaseCase, register
+CASE = '''from openfct import BaseCase, register
 @register("JUDGE-001", title="判据驱动")
 class C(BaseCase):
     params_schema = {}

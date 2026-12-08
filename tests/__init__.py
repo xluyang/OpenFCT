@@ -1,1 +1,1 @@
-"""hwtestkit 单测包。"""
+"""openfct 单测包。"""

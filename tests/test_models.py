@@ -1,6 +1,6 @@
 import unittest
 
-from hwtestkit.models import CaseResult, Check, SkipCase, Status
+from openfct.models import CaseResult, Check, SkipCase, Status
 
 
 class TestModels(unittest.TestCase):

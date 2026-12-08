@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hwtestkit.config import load_config
+from openfct.config import load_config
 
 
 class TestConfig(unittest.TestCase):

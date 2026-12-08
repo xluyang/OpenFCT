@@ -1,6 +1,6 @@
 import unittest
 
-from hwtestkit.channel import MockChannel, NullChannel
+from openfct.channel import MockChannel, NullChannel
 
 
 class TestChannel(unittest.TestCase):

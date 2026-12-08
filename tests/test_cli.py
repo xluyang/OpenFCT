@@ -4,8 +4,8 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from hwtestkit.cli import main
-from hwtestkit.registry import reset_registry
+from openfct.cli import main
+from openfct.registry import reset_registry
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 

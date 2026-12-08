@@ -19,7 +19,7 @@
 默认路径是 `cases.<CASE-ID>.params`。case 通过 `params_schema` 声明需要哪些键：
 
 ```python
-from hwtestkit import BaseCase, Param, register
+from openfct import BaseCase, Param, register
 
 @register(id="DEMO-001", title="示例用例", tags=("demo",))
 class DemoCase(BaseCase):
@@ -74,7 +74,7 @@ class LegacyCase(BaseCase):
 
 ## 校验时机
 
-- `python -m hwtestkit.cli --plan`：批量校验被计划的 case，错误与资源锁冲突一起打印，退出码 1。
+- `python -m openfct.cli --plan`：批量校验被计划的 case，错误与资源锁冲突一起打印，退出码 1。
 - 实际运行前：CLI 再校验一次，有错误直接返回 2，不启动任何用例。
 - `Runner.run_one()`：默认也会校验；声明了 schema 的 case 配置不合法时记 ERROR，不执行 `run()`。
   不需要时用 `Runner(validate_config=False)` 关闭。

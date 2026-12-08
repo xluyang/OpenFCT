@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hwtestkit import CaseResult, Check, Status
-from hwtestkit.db import (
+from openfct import CaseResult, Check, Status
+from openfct.db import (
     add_case,
     begin_run,
     finish_run,

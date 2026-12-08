@@ -6,15 +6,15 @@
 
 - Python ≥ 3.11
 - 无第三方运行依赖；标准库就能跑全部单测与自检
-- `python -m pip install -e .` 可选，用于装出 `hwtestkit` 命令（下例用模块方式调用）
+- `python -m pip install -e .` 可选，用于装出 `openfct` 命令（下例用模块方式调用）
 
 ## 1. 不碰硬件，先自检
 
 ```bash
 python -m unittest discover -s tests
-python -m hwtestkit.cli --selftest
-python -m hwtestkit.cli --cases-dir examples/cases --list
-python -m hwtestkit.cli --cases-dir examples/cases --plan
+python -m openfct.cli --selftest
+python -m openfct.cli --cases-dir examples/cases --list
+python -m openfct.cli --cases-dir examples/cases --plan
 ```
 
 四步分别验证：单测、框架链路、用例注册、批次编排。全部通过再接设备。
@@ -24,7 +24,7 @@ python -m hwtestkit.cli --cases-dir examples/cases --plan
 `examples/cases/demo_001.py`：
 
 ```python
-from hwtestkit import BaseCase, Param, register
+from openfct import BaseCase, Param, register
 
 @register(
     id="DEMO-001",
@@ -62,10 +62,10 @@ class DemoCase(BaseCase):
 ## 4. 点名运行
 
 ```bash
-python -m hwtestkit.cli --cases-dir my_cases --case MY-001
-python -m hwtestkit.cli --cases-dir my_cases --case smoke   # 按标签点一组
-python -m hwtestkit.cli --cases-dir my_cases --all          # 全跑
-python -m hwtestkit.cli --cases-dir my_cases --plan         # 只看计划
+python -m openfct.cli --cases-dir my_cases --case MY-001
+python -m openfct.cli --cases-dir my_cases --case smoke   # 按标签点一组
+python -m openfct.cli --cases-dir my_cases --all          # 全跑
+python -m openfct.cli --cases-dir my_cases --plan         # 只看计划
 ```
 
 `--case` 支持精确 id → 标签 → id 前缀三级匹配，可重复传入。

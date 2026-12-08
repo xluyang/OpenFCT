@@ -1,9 +1,9 @@
 import unittest
 
-from hwtestkit import BaseCase
-from hwtestkit.case import CaseContext
-from hwtestkit.channel import MockChannel
-from hwtestkit.models import SkipCase
+from openfct import BaseCase
+from openfct.case import CaseContext
+from openfct.channel import MockChannel
+from openfct.models import SkipCase
 
 
 class Demo(BaseCase):

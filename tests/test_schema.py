@@ -1,7 +1,7 @@
 import unittest
 
-from hwtestkit import BaseCase, Param, Runner, Status, resolve_params, validate_case_config
-from hwtestkit.schema import section_path
+from openfct import BaseCase, Param, Runner, Status, resolve_params, validate_case_config
+from openfct.schema import section_path
 
 
 class Sample(BaseCase):

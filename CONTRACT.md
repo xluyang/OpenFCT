@@ -1,4 +1,4 @@
-# hwtestkit 对外契约
+# openfct 对外契约
 
 本文定义适配者与框架之间的边界。**契约变更必须先提 issue 讨论**——它影响所有已有实现。
 
@@ -28,7 +28,7 @@
 ### 必须实现
 
 ```python
-from hwtestkit import BaseCase, CaseContext, register
+from openfct import BaseCase, CaseContext, register
 
 @register(
     id="DEMO-001",             # 全局唯一，稳定不变

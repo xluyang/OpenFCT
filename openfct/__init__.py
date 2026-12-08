@@ -1,4 +1,4 @@
-"""hwtestkit —— 与硬件无关的测试框架内核。"""
+"""openfct —— 与硬件无关的测试框架内核。"""
 
 from .case import BaseCase, CaseContext
 from .channel import Channel, MockChannel, NullChannel

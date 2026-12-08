@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hwtestkit import BaseCase
-from hwtestkit.registry import (
+from openfct import BaseCase
+from openfct.registry import (
     REGISTRY,
     discover_cases,
     order_cases,
@@ -81,7 +81,7 @@ class TestRegistry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "good.py").write_text(
-                "from hwtestkit import BaseCase, register\n"
+                "from openfct import BaseCase, register\n"
                 "@register('D-001')\n"
                 "class Good(BaseCase):\n"
                 "    def run(self, ctx):\n"

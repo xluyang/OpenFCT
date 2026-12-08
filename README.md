@@ -1,4 +1,4 @@
-# hwtestkit
+# OpenFCT
 
 > 面向嵌入式硬件的测试框架：把**编排、判定、日志、报告**做成通用底座，
 > 让每个团队只写自己的**测试用例**和**设备适配**。
@@ -31,7 +31,7 @@
 - 长跑过程中日志怎么实时出、历史结果怎么查
 - 换一套硬件，上面这些能不能不用重写
 
-`hwtestkit` 把这些做成底座。适配者只需要提供三样东西：**用例**、**通道适配器**、**板端脚本**。
+`openfct` 把这些做成底座。适配者只需要提供三样东西：**用例**、**通道适配器**、**板端脚本**。
 
 ## 三条对外契约（摘要）
 
@@ -45,10 +45,10 @@
 ## 快速验证（不需要硬件）
 
 ```bash
-python -m pip install -e .                       # 可选，装出 hwtestkit 命令
+python -m pip install -e .                       # 可选，装出 openfct 命令
 python -m unittest discover -s tests             # 64 项单测
-python -m hwtestkit.cli --selftest               # 13 项框架自检
-python -m hwtestkit.cli --cases-dir examples/cases --case DEMO-001 \
+python -m openfct.cli --selftest               # 13 项框架自检
+python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
     --config examples/config.json --no-db        # 离线跑一条示例
 ```
 

@@ -1,7 +1,7 @@
 import unittest
 
-from hwtestkit import BaseCase, Runner, Status
-from hwtestkit.channel import MockChannel
+from openfct import BaseCase, Runner, Status
+from openfct.channel import MockChannel
 
 
 class PassCase(BaseCase):

@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hwtestkit import CaseResult, Check, Status
-from hwtestkit.report import aggregate_status, render_markdown, render_text, save_markdown
+from openfct import CaseResult, Check, Status
+from openfct.report import aggregate_status, render_markdown, render_text, save_markdown
 
 
 def result(status):

@@ -1,7 +1,7 @@
 import unittest
 
-from hwtestkit.case import BaseCase, CaseContext
-from hwtestkit.criteria import apply_criteria, criteria_for, evaluate, parse_measures
+from openfct.case import BaseCase, CaseContext
+from openfct.criteria import apply_criteria, criteria_for, evaluate, parse_measures
 
 
 class Dummy(BaseCase):

@@ -1,6 +1,6 @@
 """通用示例用例：不依赖任何硬件，直接用配置里的值做判定。"""
 
-from hwtestkit import BaseCase, Param, register
+from openfct import BaseCase, Param, register
 
 
 @register(
