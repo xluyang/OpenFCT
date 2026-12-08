@@ -7,6 +7,7 @@ from .models import CaseResult, Check, SkipCase, Status
 from .registry import REGISTRY, discover_cases, plan_cases, register, select_cases
 from .runner import Runner
 from .schema import Param, resolve_params, validate_case_config
+from .session import Plan, RunResult, Session, SessionOptions
 
 __version__ = "0.1.0.dev0"
 
@@ -21,6 +22,10 @@ __all__ = [
     "NullChannel",
     "Param",
     "Runner",
+    "Session",
+    "SessionOptions",
+    "Plan",
+    "RunResult",
     "SkipCase",
     "Status",
     "apply_criteria",

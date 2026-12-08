@@ -1,0 +1,205 @@
+"""一次测试的编排层。
+
+入口（CLI / GUI / API）只跟 Session 打交道；配置、选例、判据、执行、
+落库、报告、事件都在它内部串起来。这样换入口不用重写编排逻辑。
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from .case import BaseCase, CaseContext
+from .channel import Channel, MockChannel, NullChannel
+from .config import load_config
+from .criteria import apply_criteria
+from .db import add_case, begin_run, finish_run, init_db
+from .models import CaseResult, Status
+from .registry import REGISTRY, Registry, discover_cases, plan_cases, select_cases
+from .report import aggregate_status, render_markdown, render_text, save_markdown
+from .runner import Runner
+from .schema import validate_case_config
+
+
+@dataclass
+class SessionOptions:
+    case_dirs: list[Path] = field(default_factory=list)
+    case_tokens: list[str] = field(default_factory=list)
+    select_all: bool = False
+    config_path: Path | None = None
+    db_path: Path | None = None
+    report_path: Path | None = None
+    stop_on_fail: bool = False
+    include_disabled: bool = False
+    include_human: bool = False
+    mock_responses: list[str] = field(default_factory=list)
+    validate_config: bool = True
+    use_db: bool = True
+
+
+@dataclass
+class Plan:
+    cases: list[type[BaseCase]] = field(default_factory=list)
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+@dataclass
+class RunResult:
+    status: Status
+    cases: list[CaseResult] = field(default_factory=list)
+    duration: float = 0.0
+    run_id: int | None = None
+
+    @property
+    def passed(self) -> int:
+        return sum(1 for item in self.cases if item.status is Status.PASS)
+
+
+Listener = Callable[[str, dict[str, Any]], None]
+
+
+def _transcript_text(ctx: CaseContext) -> str:
+    return "\n".join(text for _kind, text in ctx.transcript)
+
+
+class Session:
+    def __init__(
+        self,
+        options: SessionOptions,
+        *,
+        registry: Registry | None = None,
+        channel: Channel | None = None,
+    ) -> None:
+        self.opts = options
+        self.registry = registry if registry is not None else REGISTRY
+        self.cfg: dict[str, Any] = {}
+        self.plan: Plan | None = None
+        self.result: RunResult | None = None
+        self._listeners: dict[str, list[Listener]] = {}
+        self.channel = channel or self._make_channel()
+
+    # -- 事件 ---------------------------------------------------------------
+    def on(self, event: str, fn: Listener) -> None:
+        self._listeners.setdefault(event, []).append(fn)
+
+    def emit(self, event: str, data: dict[str, Any]) -> None:
+        for fn in list(self._listeners.get(event, [])):
+            fn(event, data)
+
+    # -- 准备 ---------------------------------------------------------------
+    def _make_channel(self) -> Channel:
+        if self.opts.mock_responses:
+            return MockChannel(list(self.opts.mock_responses))
+        return NullChannel()
+
+    def prepare(self) -> Plan:
+        """发现 → 加载配置 → 选例 → 校验。纯离线，不碰硬件、不写库。"""
+        plan = Plan()
+        _loaded, errors = discover_cases(*self.opts.case_dirs, verbose=False)
+        plan.errors.extend(f"用例加载失败: {name}: {reason}" for name, reason in errors)
+
+        try:
+            self.cfg = load_config(self.opts.config_path)
+        except (OSError, ValueError) as exc:
+            plan.errors.append(f"配置读取失败: {exc}")
+            self.plan = plan
+            return plan
+
+        tokens = (
+            list(self.registry.keys())
+            if self.opts.select_all
+            else self.opts.case_tokens
+        )
+        cases, unknown = select_cases(
+            self.registry,
+            tokens,
+            include_disabled=self.opts.include_disabled,
+        )
+        plan.errors.extend(f"未识别的用例: {token}" for token in unknown)
+        if not self.opts.include_human:
+            cases = [cls for cls in cases if not cls.human]
+        if not cases:
+            plan.errors.append("没有可执行的用例")
+
+        rows, conflicts = plan_cases(cases)
+        plan.cases, plan.rows = cases, rows
+        plan.errors.extend(
+            f"{first} / {second} 资源锁冲突: {lock}" for lock, first, second in conflicts
+        )
+        if self.opts.validate_config:
+            for cls in cases:
+                for message in validate_case_config(self.cfg, cls):
+                    plan.errors.append(f"{cls.id} 配置错误: {message}")
+
+        self.plan = plan
+        return plan
+
+    # -- 执行 ---------------------------------------------------------------
+    def _judge(self, ctx: CaseContext) -> None:
+        apply_criteria(ctx, ctx.case.id, _transcript_text(ctx))
+
+    def run(self) -> RunResult:
+        plan = self.plan or self.prepare()
+        if not plan.ok:
+            return RunResult(status=Status.ERROR)
+
+        started = time.monotonic()
+        run_id: int | None = None
+        results: list[CaseResult] = []
+
+        if self.opts.use_db:
+            init_db(self.opts.db_path)
+            run_id = begin_run({"cases": [cls.id for cls in plan.cases]}, self.opts.db_path)
+
+        try:
+            runner = Runner(
+                self.channel,
+                self.cfg,
+                stop_on_fail=self.opts.stop_on_fail,
+                validate_config=self.opts.validate_config,
+                judge=self._judge,
+                emit=self.emit,
+            )
+            results = runner.run(plan.cases)
+            status = aggregate_status(results)
+            if run_id is not None:
+                for seq, result in enumerate(results):
+                    add_case(run_id, result, seq, self.opts.db_path)
+            self.emit("run_end", {"status": status.value, "count": len(results)})
+        finally:
+            duration = time.monotonic() - started
+            if run_id is not None:
+                finish_run(
+                    run_id,
+                    aggregate_status(results).value,
+                    duration,
+                    self.opts.db_path,
+                )
+
+        if self.opts.report_path is not None:
+            save_markdown(results, self.opts.report_path)
+
+        self.result = RunResult(
+            status=aggregate_status(results),
+            cases=results,
+            duration=duration,
+            run_id=run_id,
+        )
+        return self.result
+
+    # -- 报告 ---------------------------------------------------------------
+    def render_text(self) -> str:
+        return render_text(self.result.cases if self.result else [])
+
+    def render_markdown(self) -> str:
+        return render_markdown(self.result.cases if self.result else [])
+
+
+__all__ = ["Plan", "RunResult", "Session", "SessionOptions"]

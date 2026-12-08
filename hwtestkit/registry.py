@@ -14,7 +14,12 @@ if TYPE_CHECKING:
     from .case import BaseCase
 
 
-REGISTRY: dict[str, type["BaseCase"]] = {}
+class Registry(dict[str, type["BaseCase"]]):
+    """用例注册表。继承 dict，保持 `REGISTRY[id]` 等既有用法不变。"""
+
+
+REGISTRY = Registry()
+_LOADED_PATHS: set[str] = set()
 
 
 def register(
@@ -46,8 +51,9 @@ def register(
 
 
 def reset_registry() -> None:
-    """清空注册表。仅供单测使用。"""
+    """清空注册表与已加载路径。仅供单测使用。"""
     REGISTRY.clear()
+    _LOADED_PATHS.clear()
 
 
 def discover_cases(
@@ -68,7 +74,10 @@ def discover_cases(
         for path in sorted(root.glob("*.py")):
             if path.name.startswith("_"):
                 continue
-            module_name = f"hwtestkit_user_case_{abs(hash(str(path.resolve())))}"
+            resolved = str(path.resolve())
+            if resolved in _LOADED_PATHS:
+                continue
+            module_name = f"hwtestkit_user_case_{abs(hash(resolved))}"
             try:
                 spec = importlib.util.spec_from_file_location(module_name, path)
                 if spec is None or spec.loader is None:
@@ -76,6 +85,7 @@ def discover_cases(
                 module = importlib.util.module_from_spec(spec)
                 sys.modules[module_name] = module
                 spec.loader.exec_module(module)
+                _LOADED_PATHS.add(resolved)
                 loaded.append(path.name)
             except Exception as exc:  # 一条坏用例不能拖垮整个发现过程
                 sys.modules.pop(module_name, None)
@@ -166,6 +176,7 @@ def plan_cases(
 
 __all__ = [
     "REGISTRY",
+    "Registry",
     "discover_cases",
     "order_cases",
     "plan_cases",

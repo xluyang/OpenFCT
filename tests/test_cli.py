@@ -64,7 +64,7 @@ class TestCli(unittest.TestCase):
             base = ["--cases-dir", str(EXAMPLES / "cases"), "--config", str(cfg)]
             with redirect_stdout(io.StringIO()) as out:
                 code = main(base + ["--plan"])
-            self.assertEqual(code, 1)
+            self.assertEqual(code, 2)  # 准备失败 = 2，不再与测试失败共用
             self.assertIn("配置错误", out.getvalue())
             with redirect_stdout(io.StringIO()):
                 code = main(base + ["--case", "DEMO-001", "--no-db"])

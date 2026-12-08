@@ -80,8 +80,8 @@ class DemoCase(BaseCase):
 
 ### 成熟度
 
-✅ 注册表 / `BaseCase` / `CaseContext` / `Runner` 已实现；单测覆盖 PASS / FAIL /
-SKIP / ERROR 派生、失败局部化与 `stop_on_fail`。
+✅ 注册表 / `BaseCase` / `CaseContext` / `Runner` / `Session` 已实现；单测覆盖
+PASS / FAIL / SKIP / ERROR 派生、失败局部化、`stop_on_fail`、判据自动接入与事件发射。
 
 ---
 
@@ -171,6 +171,7 @@ target_scripts/
 ### 成熟度
 
 ✅ schema 1 解析、判据计算、缺失/`null` 判 FAIL 已实现并有单测；
+`Session.run()` 会把用例 transcript 自动喂给判据引擎，无需用例手动调用。
 板端 `harness.sh` 参考实现在阶段 2。
 
 ---

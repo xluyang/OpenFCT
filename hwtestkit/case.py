@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from .channel import Channel, NullChannel
 from .models import Check, SkipCase
 from .schema import resolve_params
+
+Emitter = Callable[[str, dict[str, Any]], None]
 
 
 class CaseContext:
@@ -18,10 +20,12 @@ class CaseContext:
         channel: Channel | None,
         cfg: Mapping[str, Any] | None,
         case: "BaseCase",
+        emit: Emitter | None = None,
     ) -> None:
         self.channel = channel or NullChannel()
         self.cfg = dict(cfg or {})
         self.case = case
+        self.emit = emit or (lambda _event, _data: None)
         self.params = resolve_params(self.cfg, case)
         self.checks: list[Check] = []
         self.notes: list[str] = []
@@ -38,7 +42,17 @@ class CaseContext:
         return out
 
     def check(self, name: str, ok: bool, detail: str = "") -> bool:
-        self.checks.append(Check(name=name, ok=bool(ok), detail=detail))
+        entry = Check(name=name, ok=bool(ok), detail=detail)
+        self.checks.append(entry)
+        self.emit(
+            "check",
+            {
+                "case_id": self.case.id,
+                "name": entry.name,
+                "ok": entry.ok,
+                "detail": entry.detail,
+            },
+        )
         return bool(ok)
 
     def check_eq(self, name: str, got: Any, want: Any) -> bool:
@@ -59,6 +73,7 @@ class CaseContext:
 
     def log(self, msg: str) -> None:
         self.notes.append(msg)
+        self.emit("log", {"case_id": self.case.id, "message": msg})
 
     def save(self, key: str, value: Any) -> None:
         self.data[key] = value

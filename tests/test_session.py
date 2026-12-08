@@ -1,0 +1,113 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from hwtestkit import Session, SessionOptions, Status
+from hwtestkit.registry import reset_registry
+
+CASE = '''from hwtestkit import BaseCase, register
+@register("JUDGE-001", title="判据驱动")
+class C(BaseCase):
+    params_schema = {}
+    def run(self, ctx):
+        ctx.send("go")
+        ctx.recv(0.01)
+'''
+
+
+class TestSession(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "case.py").write_text(CASE, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        reset_registry()
+
+    def _config(self, value: int = 2) -> Path:
+        path = self.root / "cfg.json"
+        path.write_text(
+            '{"criteria":{"cases":{"JUDGE-001":['
+            '{"metric":"value","op":">=","value":' + str(value) + ',"title":"值达标"}]}}}',
+            encoding="utf-8",
+        )
+        return path
+
+    def _session(self, threshold: int = 2, **kwargs) -> Session:
+        reset_registry()
+        opts = SessionOptions(
+            case_dirs=[self.root],
+            case_tokens=["JUDGE-001"],
+            config_path=self._config(threshold),
+            mock_responses=[
+                'MEASURE {"schema":1,"case":"JUDGE-001","metrics":{"value":2}}'
+            ],
+            use_db=False,
+        )
+        for key, value in kwargs.items():
+            setattr(opts, key, value)
+        return Session(opts)
+
+    def test_prepare_finds_and_selects(self):
+        plan = self._session().prepare()
+        self.assertTrue(plan.ok)
+        self.assertEqual([cls.id for cls in plan.cases], ["JUDGE-001"])
+
+    def test_prepare_reports_load_error(self):
+        (self.root / "broken.py").write_text("not python !\n", encoding="utf-8")
+        plan = self._session().prepare()
+        self.assertFalse(plan.ok)
+        self.assertTrue(any("加载失败" in msg for msg in plan.errors))
+
+    def test_prepare_reports_unknown_case(self):
+        plan = self._session(case_tokens=["NOPE"]).prepare()
+        self.assertFalse(plan.ok)
+        self.assertTrue(any("未识别" in msg for msg in plan.errors))
+
+    def test_run_applies_criteria_automatically(self):
+        session = self._session()
+        session.prepare()
+        result = session.run()
+        self.assertEqual(result.status, Status.PASS)
+        checks = result.cases[0].checks
+        self.assertEqual(len(checks), 1)
+        self.assertEqual(checks[0].name, "值达标")
+        self.assertTrue(checks[0].ok)
+
+    def test_run_fails_when_measure_below_threshold(self):
+        session = self._session(threshold=5)
+        session.prepare()
+        result = session.run()
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertFalse(result.cases[0].checks[0].ok)
+
+    def test_events(self):
+        seen: list[str] = []
+        session = self._session()
+        for event in ("case_start", "check", "case_end", "run_end"):
+            session.on(event, lambda name, _data, e=event: seen.append(e))
+        session.prepare()
+        session.run()
+        for event in ("case_start", "check", "case_end", "run_end"):
+            self.assertIn(event, seen)
+
+    def test_plan_respects_case_token(self):
+        (self.root / "other.py").write_text(
+            CASE.replace("JUDGE-001", "OTHER-001"), encoding="utf-8"
+        )
+        session = self._session(case_tokens=["JUDGE-001"])
+        plan = session.prepare()
+        self.assertEqual([cls.id for cls in plan.cases], ["JUDGE-001"])
+
+    def test_db_finished_even_on_missing_measures(self):
+        db = self.root / "result.db"
+        session = self._session(use_db=True, db_path=db, mock_responses=[])
+        session.prepare()
+        result = session.run()
+        self.assertEqual(result.status, Status.FAIL)  # 缺测量值判 FAIL
+        self.assertIsNotNone(result.run_id)
+
+
+if __name__ == "__main__":
+    unittest.main()

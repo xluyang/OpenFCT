@@ -11,10 +11,11 @@
 
 - ✅ 用例注册表、`BaseCase`、`CaseContext`、`ctx.check()`
 - ✅ 执行器：选例、排序、批次编排、失败局部化、`stop_on_fail`
-- ✅ 判据引擎（schema 1）+ 单测
+- ✅ 判据引擎（schema 1）+ 单测，经 `Session` 自动接入执行流程
 - ✅ 日志、报告、SQLite 结果落库（run / case / check 三级）
 - ✅ CLI：`--list / --plan / --case / --selftest / --report / --db`
-- ✅ 44 项单测 + 13 项框架自检，全部离线通过
+- ✅ `Session` 编排层：prepare/run 分离、同步事件、退出码分类（0/1/2）
+- ✅ 64 项单测 + 13 项框架自检，全部离线通过
 
 ## 阶段 2：参考适配示例（不绑定具体硬件）
 

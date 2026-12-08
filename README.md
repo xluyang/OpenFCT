@@ -9,8 +9,9 @@
 
 ## 当前状态：核心内核可用，尚未接真实硬件
 
-框架内核已落地：用例注册、执行器、判据引擎、报告、三级结果落库、CLI。
-示例使用虚拟数据，单测与自检都不碰硬件。**真实硬件适配与第二套硬件验证尚未做**。
+框架内核已落地：用例注册、`Session` 编排层、执行器、判据引擎（已接入执行流程）、
+同步事件、报告、三级结果落库、CLI。示例使用虚拟数据，单测与自检都不碰硬件。
+**真实硬件适配与第二套硬件验证尚未做**。
 
 | 阶段 | 状态 |
 |---|---|
@@ -45,7 +46,7 @@
 
 ```bash
 python -m pip install -e .                       # 可选，装出 hwtestkit 命令
-python -m unittest discover -s tests             # 44 项单测
+python -m unittest discover -s tests             # 64 项单测
 python -m hwtestkit.cli --selftest               # 13 项框架自检
 python -m hwtestkit.cli --cases-dir examples/cases --case DEMO-001 \
     --config examples/config.json --no-db        # 离线跑一条示例
