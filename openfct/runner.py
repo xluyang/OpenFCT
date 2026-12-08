@@ -24,7 +24,7 @@ class Runner:
         judge: Callable[[CaseContext], None] | None = None,
         emit: Emitter | None = None,
     ) -> None:
-        self.channel = channel or NullChannel()
+        self.channel = channel if channel is not None else NullChannel()
         self.cfg = dict(cfg or {})
         self.stop_on_fail = bool(stop_on_fail)
         self.verbose = bool(verbose)
@@ -33,53 +33,71 @@ class Runner:
         self.emit = emit or (lambda _event, _data: None)
         self.on_result: Callable[[CaseResult], None] | None = None
         self.results: list[CaseResult] = []
+        self._emit_errors: list[str] = []
 
     def run(self, cases: Iterable[type]) -> list[CaseResult]:
+        cases = list(cases)
         self.results = []
         needs_channel = any(
             bool(getattr(cls, "needs_transport", True)) for cls in cases
         )
         opened = False
+        raised = False
         try:
             if needs_channel:
-                self.channel.open()
+                # 先标记“尝试打开”，部分打开的连接失败时 finally 也会尝试关闭。
                 opened = True
+                ok = self.channel.open()
+                if ok is False:
+                    raise RuntimeError("通道打开失败: open() 返回 False")
             for cls in cases:
                 result = self.run_one(cls)
                 self.results.append(result)
-                if self.on_result is not None:
-                    self.on_result(result)
+                try:
+                    if self.on_result is not None:
+                        self.on_result(result)
+                except Exception as exc:  # 观察者回调不能中断批次
+                    result.notes.append(
+                        f"on_result 回调异常: {type(exc).__name__}: {exc}"
+                    )
                 if self.stop_on_fail and result.status in (Status.FAIL, Status.ERROR):
                     break
+        except BaseException:
+            raised = True
+            raise
         finally:
             if opened:
-                self.channel.close()
+                try:
+                    self.channel.close()
+                except Exception:
+                    if not raised:
+                        raise
+                    # 原始异常优先；关闭异常不覆盖它
         return self.results
 
     def run_one(self, cls: type) -> CaseResult:
         started = time.monotonic()
-        if self.validate_config:
-            errors = validate_case_config(self.cfg, cls)
-            if errors:
-                return CaseResult(
-                    case_id=getattr(cls, "id", cls.__name__),
-                    title=getattr(cls, "title", cls.__name__),
-                    status=Status.ERROR,
-                    error="配置校验失败: " + "; ".join(errors),
-                    duration=time.monotonic() - started,
-                )
-
-        case = cls()
-        ctx = CaseContext(self.channel, self.cfg, case, emit=self.emit)
+        self._emit_errors = []
+        case_id = getattr(cls, "id", cls.__name__)
+        title = getattr(cls, "title", cls.__name__)
+        case = None
+        ctx = None
         status = Status.PASS
         error = ""
 
-        self.emit("case_start", {"case_id": case.id, "title": case.title})
+        self._emit("case_start", {"case_id": case_id, "title": title})
         try:
-            case.setup(ctx)
-            case.run(ctx)
-            if self.judge is not None:
-                self.judge(ctx)  # 判据 check 计入状态派生
+            if self.validate_config:
+                errors = validate_case_config(self.cfg, cls)
+                if errors:
+                    status, error = Status.ERROR, "配置校验失败: " + "; ".join(errors)
+            if status is not Status.ERROR:
+                case = cls()
+                ctx = CaseContext(self.channel, self.cfg, case, emit=self._emit)
+                case.setup(ctx)
+                case.run(ctx)
+                if self.judge is not None:
+                    self.judge(ctx)  # 判据 check 计入状态派生
         except SkipCase as exc:
             status, error = Status.SKIP, str(exc)
         except Exception as exc:  # 一条用例异常不能拖垮后续
@@ -88,12 +106,15 @@ class Runner:
             if self.verbose:
                 traceback.print_exc()
         finally:
-            try:
-                case.teardown(ctx)
-            except Exception as exc:
-                ctx.log(f"teardown 异常: {exc}")
-                if self.verbose:
-                    traceback.print_exc()
+            if case is not None and ctx is not None:
+                try:
+                    case.teardown(ctx)
+                except Exception as exc:
+                    ctx.log(f"teardown 异常: {exc}")
+                    if status is Status.PASS:
+                        status, error = Status.ERROR, f"teardown 异常: {type(exc).__name__}: {exc}"
+                    if self.verbose:
+                        traceback.print_exc()
 
         duration = time.monotonic() - started
         if status is Status.PASS:
@@ -103,16 +124,16 @@ class Runner:
                 status = Status.FAIL
 
         result = CaseResult(
-            case_id=case.id,
-            title=case.title,
+            case_id=case_id,
+            title=title,
             status=status,
-            checks=ctx.checks,
+            checks=ctx.checks if ctx is not None else [],
             duration=duration,
             error=error,
-            notes=ctx.notes,
-            transcript=ctx.transcript,
+            notes=(ctx.notes if ctx is not None else []),
+            transcript=ctx.transcript if ctx is not None else [],
         )
-        self.emit(
+        self._emit(
             "case_end",
             {
                 "case_id": result.case_id,
@@ -121,7 +142,16 @@ class Runner:
                 "total": len(result.checks),
             },
         )
+        if self._emit_errors:
+            result.notes.extend(self._emit_errors)
         return result
+
+    def _emit(self, event: str, data: dict[str, Any]) -> None:
+        """事件回调异常只记录，不改变执行语义。"""
+        try:
+            self.emit(event, data)
+        except Exception as exc:
+            self._emit_errors.append(f"{event} 回调异常: {type(exc).__name__}: {exc}")
 
 
 __all__ = ["Runner"]

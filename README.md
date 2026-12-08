@@ -46,7 +46,7 @@
 
 ```bash
 python -m pip install -e .                       # 可选，装出 openfct 命令
-python -m unittest discover -s tests             # 64 项单测
+python -m unittest discover -s tests             # 76 项单测
 python -m openfct.cli --selftest               # 13 项框架自检
 python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
     --config examples/config.json --no-db        # 离线跑一条示例

@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from openfct import Session, SessionOptions, Status
+from openfct.channel import Channel
 from openfct.registry import reset_registry
 
 CASE = '''from openfct import BaseCase, register
@@ -13,6 +14,20 @@ class C(BaseCase):
         ctx.send("go")
         ctx.recv(0.01)
 '''
+
+
+class RefusingOpenChannel(Channel):
+    def open(self):
+        return False
+
+    def send(self, data):
+        return None
+
+    def recv(self, timeout=1.0):
+        return ""
+
+    def close(self):
+        return None
 
 
 class TestSession(unittest.TestCase):
@@ -36,6 +51,7 @@ class TestSession(unittest.TestCase):
 
     def _session(self, threshold: int = 2, **kwargs) -> Session:
         reset_registry()
+        channel = kwargs.pop("channel", None)
         opts = SessionOptions(
             case_dirs=[self.root],
             case_tokens=["JUDGE-001"],
@@ -47,7 +63,7 @@ class TestSession(unittest.TestCase):
         )
         for key, value in kwargs.items():
             setattr(opts, key, value)
-        return Session(opts)
+        return Session(opts, channel=channel)
 
     def test_prepare_finds_and_selects(self):
         plan = self._session().prepare()
@@ -107,6 +123,14 @@ class TestSession(unittest.TestCase):
         result = session.run()
         self.assertEqual(result.status, Status.FAIL)  # 缺测量值判 FAIL
         self.assertIsNotNone(result.run_id)
+
+    def test_run_reports_channel_open_error(self):
+        session = self._session(channel=RefusingOpenChannel())
+        plan = session.prepare()
+        self.assertTrue(plan.ok)
+        result = session.run()
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("返回 False", result.error)
 
 
 if __name__ == "__main__":

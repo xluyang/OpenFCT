@@ -3,8 +3,10 @@ import unittest
 from pathlib import Path
 
 from openfct import BaseCase
+from openfct import Session, SessionOptions
 from openfct.registry import (
     REGISTRY,
+    Registry,
     discover_cases,
     order_cases,
     plan_cases,
@@ -93,6 +95,27 @@ class TestRegistry(unittest.TestCase):
             self.assertEqual(loaded, ["good.py"])
             self.assertEqual(errors, [])
             self.assertIn("D-001", REGISTRY)
+
+    def test_discover_into_custom_registry(self):
+        from pathlib import Path
+
+        reset_registry()
+        custom = Registry()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "case.py").write_text(
+                "from openfct import BaseCase, register\n"
+                "@register('CUSTOM-001')\n"
+                "class Good(BaseCase):\n"
+                "    def run(self, ctx):\n"
+                "        return None\n",
+                encoding="utf-8",
+            )
+            loaded, errors = discover_cases(root, registry=custom)
+            self.assertEqual(loaded, ["case.py"])
+            self.assertEqual(errors, [])
+        self.assertIn("CUSTOM-001", custom)
+        self.assertNotIn("CUSTOM-001", REGISTRY)
 
 
 if __name__ == "__main__":

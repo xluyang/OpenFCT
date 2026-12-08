@@ -4,6 +4,7 @@ from pathlib import Path
 
 from openfct import CaseResult, Check, Status
 from openfct.db import (
+    SCHEMA_VERSION,
     add_case,
     begin_run,
     finish_run,
@@ -12,6 +13,7 @@ from openfct.db import (
     query_checks,
     query_runs,
 )
+from openfct.db import connect
 
 
 class TestDb(unittest.TestCase):
@@ -53,6 +55,26 @@ class TestDb(unittest.TestCase):
         self.assertEqual(len(checks), 2)
         self.assertEqual([c["ok"] for c in checks], [1, 0])
         self.assertEqual(checks[1]["detail"], "原因")
+
+    def test_foreign_keys_enforced(self):
+        init_db(self.db)
+        run_id = begin_run(path=self.db)
+        case_row_id = add_case(
+            run_id, CaseResult("C-1", "t", Status.PASS), 0, self.db
+        )
+        conn = connect(self.db)
+        self.assertEqual(conn.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+        conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+        conn.commit()
+        conn.close()
+        self.assertEqual(query_cases(run_id, self.db), [])
+        self.assertEqual(query_checks(case_row_id, self.db), [])
+
+    def test_schema_version_set(self):
+        init_db(self.db)
+        conn = connect(self.db)
+        self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
+        conn.close()
 
 
 if __name__ == "__main__":

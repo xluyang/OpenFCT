@@ -1,7 +1,7 @@
 import unittest
 
 from openfct import BaseCase, Runner, Status
-from openfct.channel import MockChannel
+from openfct.channel import Channel, MockChannel
 
 
 class PassCase(BaseCase):
@@ -35,6 +35,36 @@ class CleanupCase(BaseCase):
 
     def teardown(self, ctx):
         ctx.log("cleaned")
+
+
+class FailingTeardownCase(BaseCase):
+    def run(self, ctx):
+        ctx.check("ok", True)
+
+    def teardown(self, ctx):
+        raise RuntimeError("cleanup failed")
+
+
+class FailingCtorCase(BaseCase):
+    def __init__(self):
+        raise RuntimeError("ctor boom")
+
+    def run(self, ctx):
+        ctx.check("ok", True)
+
+
+class RefusingOpenChannel(Channel):
+    def open(self):
+        return False
+
+    def send(self, data):
+        return None
+
+    def recv(self, timeout=1.0):
+        return ""
+
+    def close(self):
+        return None
 
 
 class TestRunner(unittest.TestCase):
@@ -71,6 +101,44 @@ class TestRunner(unittest.TestCase):
         runner.run([PassCase])
         self.assertEqual(len(seen), 1)
         self.assertEqual(seen[0].case_id, PassCase.id)
+
+    def test_generator_cases_all_run(self):
+        results = Runner().run((cls for cls in [PassCase, PassCase]))
+        self.assertEqual(len(results), 2)
+
+    def test_teardown_failure_is_error(self):
+        result = Runner().run_one(FailingTeardownCase)
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("teardown 异常", result.error)
+
+    def test_constructor_failure_becomes_result(self):
+        result = Runner().run_one(FailingCtorCase)
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("ctor boom", result.error)
+
+    def test_refusing_open_aborts_run(self):
+        with self.assertRaises(RuntimeError):
+            Runner(RefusingOpenChannel()).run([PassCase])
+
+    def test_listener_failure_does_not_change_result(self):
+        def boom(_event, _data):
+            raise RuntimeError("listener boom")
+
+        runner = Runner(emit=boom)
+        result = runner.run_one(PassCase)
+        self.assertEqual(result.status, Status.PASS)
+        self.assertTrue(any("回调异常" in note for note in result.notes))
+
+    def test_on_result_failure_does_not_abort_batch(self):
+        runner = Runner()
+
+        def boom(_result):
+            raise RuntimeError("observer boom")
+
+        runner.on_result = boom
+        results = runner.run([PassCase, PassCase])
+        self.assertEqual(len(results), 2)
+        self.assertIn("observer boom", results[0].notes[-1])
 
 
 if __name__ == "__main__":

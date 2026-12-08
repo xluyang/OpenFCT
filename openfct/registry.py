@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
 
@@ -17,9 +18,16 @@ if TYPE_CHECKING:
 class Registry(dict[str, type["BaseCase"]]):
     """用例注册表。继承 dict，保持 `REGISTRY[id]` 等既有用法不变。"""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        # 每个注册表记住自己已加载过的文件路径，避免长驻进程里跨项目污染。
+        self.loaded_paths: set[str] = set()
+
 
 REGISTRY = Registry()
-_LOADED_PATHS: set[str] = set()
+_ACTIVE_REGISTRY: ContextVar[Registry | None] = ContextVar(
+    "openfct_active_registry", default=None
+)
 
 
 def register(
@@ -35,6 +43,9 @@ def register(
     """把用例类登记进全局注册表。id 必须稳定唯一。"""
 
     def deco(cls: type["BaseCase"]) -> type["BaseCase"]:
+        target = _ACTIVE_REGISTRY.get()
+        if target is None:
+            target = REGISTRY
         cls.id = id
         cls.title = title or cls.__name__
         cls.tags = tuple(tags)
@@ -42,9 +53,9 @@ def register(
         cls.budget = budget
         cls.locks = tuple(locks)
         cls.human = bool(human)
-        if id in REGISTRY:
+        if id in target:
             raise ValueError(f"用例 id 重复: {id}")
-        REGISTRY[id] = cls
+        target[id] = cls
         return cls
 
     return deco
@@ -53,11 +64,11 @@ def register(
 def reset_registry() -> None:
     """清空注册表与已加载路径。仅供单测使用。"""
     REGISTRY.clear()
-    _LOADED_PATHS.clear()
+    REGISTRY.loaded_paths.clear()
 
 
 def discover_cases(
-    *dirs: str | Path, verbose: bool = False
+    *dirs: str | Path, verbose: bool = False, registry: Registry | None = None
 ) -> tuple[list[str], list[tuple[str, str]]]:
     """导入目录下的用例文件，触发 @register。
 
@@ -66,6 +77,7 @@ def discover_cases(
     """
     loaded: list[str] = []
     errors: list[tuple[str, str]] = []
+    target = registry if registry is not None else REGISTRY
 
     for directory in dirs:
         root = Path(directory)
@@ -75,7 +87,7 @@ def discover_cases(
             if path.name.startswith("_"):
                 continue
             resolved = str(path.resolve())
-            if resolved in _LOADED_PATHS:
+            if resolved in target.loaded_paths:
                 continue
             module_name = f"openfct_user_case_{abs(hash(resolved))}"
             try:
@@ -84,8 +96,12 @@ def discover_cases(
                     raise ImportError("无法构造模块加载器")
                 module = importlib.util.module_from_spec(spec)
                 sys.modules[module_name] = module
-                spec.loader.exec_module(module)
-                _LOADED_PATHS.add(resolved)
+                token = _ACTIVE_REGISTRY.set(target)
+                try:
+                    spec.loader.exec_module(module)
+                finally:
+                    _ACTIVE_REGISTRY.reset(token)
+                target.loaded_paths.add(resolved)
                 loaded.append(path.name)
             except Exception as exc:  # 一条坏用例不能拖垮整个发现过程
                 sys.modules.pop(module_name, None)

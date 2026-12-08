@@ -22,7 +22,7 @@ class CaseContext:
         case: "BaseCase",
         emit: Emitter | None = None,
     ) -> None:
-        self.channel = channel or NullChannel()
+        self.channel = channel if channel is not None else NullChannel()
         self.cfg = dict(cfg or {})
         self.case = case
         self.emit = emit or (lambda _event, _data: None)

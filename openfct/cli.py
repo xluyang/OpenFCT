@@ -110,6 +110,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = session.run()
     print()
     print(session.render_text())
+    if result.error:
+        print(f"[!] 运行失败: {result.error}")
+    for message in session.listener_errors:
+        print(f"[!] {message}")
     if opts.report_path is not None:
         print(f"报告: {opts.report_path}")
     return 0 if result.status is Status.PASS else 1

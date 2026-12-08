@@ -15,6 +15,7 @@ from typing import Any, Iterator, Mapping
 from .models import CaseResult
 
 DEFAULT_DB = Path("results.db")
+SCHEMA_VERSION = 1
 
 
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
@@ -22,6 +23,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(target)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -38,6 +40,12 @@ def _connection(path: str | Path | None = None) -> Iterator[sqlite3.Connection]:
 
 def init_db(path: str | Path | None = None) -> None:
     with _connection(path) as conn:
+        current = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"结果库 schema 版本 {current} 高于框架支持的 {SCHEMA_VERSION}，"
+                "请升级 openfct 后再打开"
+            )
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS runs (
@@ -73,6 +81,8 @@ def init_db(path: str | Path | None = None) -> None:
             CREATE INDEX IF NOT EXISTS idx_checks_case ON checks(case_row_id);
             """
         )
+        if current < SCHEMA_VERSION:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def begin_run(
@@ -164,6 +174,7 @@ def query_checks(
 
 
 __all__ = [
+    "SCHEMA_VERSION",
     "add_case",
     "begin_run",
     "connect",

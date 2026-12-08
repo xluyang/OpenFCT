@@ -14,7 +14,7 @@ from typing import Any, Callable, Mapping
 from .case import BaseCase, CaseContext
 from .channel import Channel, MockChannel, NullChannel
 from .config import load_config
-from .criteria import apply_criteria
+from .criteria import apply_criteria, validate_criteria_config
 from .db import add_case, begin_run, finish_run, init_db
 from .models import CaseResult, Status
 from .registry import REGISTRY, Registry, discover_cases, plan_cases, select_cases
@@ -56,6 +56,7 @@ class RunResult:
     cases: list[CaseResult] = field(default_factory=list)
     duration: float = 0.0
     run_id: int | None = None
+    error: str = ""
 
     @property
     def passed(self) -> int:
@@ -83,7 +84,8 @@ class Session:
         self.plan: Plan | None = None
         self.result: RunResult | None = None
         self._listeners: dict[str, list[Listener]] = {}
-        self.channel = channel or self._make_channel()
+        self.channel = channel if channel is not None else self._make_channel()
+        self.listener_errors: list[str] = []
 
     # -- 事件 ---------------------------------------------------------------
     def on(self, event: str, fn: Listener) -> None:
@@ -91,7 +93,12 @@ class Session:
 
     def emit(self, event: str, data: dict[str, Any]) -> None:
         for fn in list(self._listeners.get(event, [])):
-            fn(event, data)
+            try:
+                fn(event, data)
+            except Exception as exc:
+                self.listener_errors.append(
+                    f"{event} 回调异常: {type(exc).__name__}: {exc}"
+                )
 
     # -- 准备 ---------------------------------------------------------------
     def _make_channel(self) -> Channel:
@@ -102,7 +109,9 @@ class Session:
     def prepare(self) -> Plan:
         """发现 → 加载配置 → 选例 → 校验。纯离线，不碰硬件、不写库。"""
         plan = Plan()
-        _loaded, errors = discover_cases(*self.opts.case_dirs, verbose=False)
+        _loaded, errors = discover_cases(
+            *self.opts.case_dirs, verbose=False, registry=self.registry
+        )
         plan.errors.extend(f"用例加载失败: {name}: {reason}" for name, reason in errors)
 
         try:
@@ -137,6 +146,10 @@ class Session:
             for cls in cases:
                 for message in validate_case_config(self.cfg, cls):
                     plan.errors.append(f"{cls.id} 配置错误: {message}")
+            plan.errors.extend(
+                f"判据配置错误: {message}"
+                for message in validate_criteria_config(self.cfg)
+            )
 
         self.plan = plan
         return plan
@@ -148,17 +161,22 @@ class Session:
     def run(self) -> RunResult:
         plan = self.plan or self.prepare()
         if not plan.ok:
-            return RunResult(status=Status.ERROR)
+            self.result = RunResult(
+                status=Status.ERROR, error="; ".join(plan.errors)
+            )
+            return self.result
 
         started = time.monotonic()
         run_id: int | None = None
         results: list[CaseResult] = []
-
-        if self.opts.use_db:
-            init_db(self.opts.db_path)
-            run_id = begin_run({"cases": [cls.id for cls in plan.cases]}, self.opts.db_path)
+        error = ""
 
         try:
+            if self.opts.use_db:
+                init_db(self.opts.db_path)
+                run_id = begin_run(
+                    {"cases": [cls.id for cls in plan.cases]}, self.opts.db_path
+                )
             runner = Runner(
                 self.channel,
                 self.cfg,
@@ -168,30 +186,38 @@ class Session:
                 emit=self.emit,
             )
             results = runner.run(plan.cases)
-            status = aggregate_status(results)
             if run_id is not None:
                 for seq, result in enumerate(results):
                     add_case(run_id, result, seq, self.opts.db_path)
-            self.emit("run_end", {"status": status.value, "count": len(results)})
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
         finally:
             duration = time.monotonic() - started
+            status = Status.ERROR if error else aggregate_status(results)
             if run_id is not None:
-                finish_run(
-                    run_id,
-                    aggregate_status(results).value,
-                    duration,
-                    self.opts.db_path,
-                )
+                try:
+                    finish_run(run_id, status.value, duration, self.opts.db_path)
+                except Exception as exc:
+                    suffix = f"finish_run 异常: {type(exc).__name__}: {exc}"
+                    error = f"{error}; {suffix}" if error else suffix
+                    status = Status.ERROR
 
         if self.opts.report_path is not None:
-            save_markdown(results, self.opts.report_path)
+            try:
+                save_markdown(results, self.opts.report_path)
+            except OSError as exc:
+                suffix = f"报告写入失败: {type(exc).__name__}: {exc}"
+                error = f"{error}; {suffix}" if error else suffix
+                status = Status.ERROR
 
         self.result = RunResult(
-            status=aggregate_status(results),
+            status=status,
             cases=results,
             duration=duration,
             run_id=run_id,
+            error=error,
         )
+        self.emit("run_end", {"status": status.value, "count": len(results)})
         return self.result
 
     # -- 报告 ---------------------------------------------------------------

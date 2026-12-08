@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 
 _MEASURE_RE = re.compile(r"^\s*MEASURE\s+(\{.*\})\s*$")
+_COMPARE_OPS = frozenset({">", ">=", "<", "<=", "==", "!=", "contains", "true", "false"})
 
 
 def parse_measures(output: str, case_id: str) -> dict[str, Any] | None:
@@ -69,9 +70,13 @@ def _compare(got: Any, op: str, want: Any) -> bool:
     if op == "contains":
         return str(want) in str(got)
     if op == "true":
-        return bool(got)
+        if not isinstance(got, bool):
+            raise ValueError(f"true/false 判据只接受布尔值，实际是 {type(got).__name__}")
+        return got
     if op == "false":
-        return not bool(got)
+        if not isinstance(got, bool):
+            raise ValueError(f"true/false 判据只接受布尔值，实际是 {type(got).__name__}")
+        return not got
     raise ValueError(f"未知判据运算符: {op}")
 
 
@@ -83,6 +88,8 @@ def evaluate(criterion: Mapping[str, Any], metrics: Mapping[str, Any]) -> tuple[
 
     if not metric or not op:
         return False, "判据缺 metric/op（检查 config.criteria）"
+    if op not in _COMPARE_OPS:
+        return False, f"未知判据运算符: {op}"
     if metric not in metrics or metrics[metric] is None:
         return False, f"缺测量值 {metric}（设备未上报）"
 
@@ -92,6 +99,46 @@ def evaluate(criterion: Mapping[str, Any], metrics: Mapping[str, Any]) -> tuple[
     except (ValueError, TypeError) as exc:
         return False, f"判据无法计算：{metric}={got!r} {op} {want!r}（{exc}）"
     return bool(ok), f"实测 {metric}={got}，要求 {op} {want}"
+
+
+def validate_criteria_config(cfg: Mapping[str, Any] | None) -> list[str]:
+    """预检 criteria 配置的结构与运算符，返回错误列表。
+
+    开跑前发现问题，而不是让每条用例在设备上才暴露配置拼写错误。
+    """
+    if not cfg or "criteria" not in cfg:
+        return []
+    section = cfg.get("criteria")
+    if section is None:
+        return []
+    if not isinstance(section, Mapping):
+        return ["criteria 必须是对象"]
+    cases = section.get("cases")
+    if cases is None:
+        return []
+    if not isinstance(cases, Mapping):
+        return ["criteria.cases 必须是对象"]
+
+    errors: list[str] = []
+    for case_id, items in cases.items():
+        path = f"criteria.cases.{case_id}"
+        if not isinstance(items, list):
+            errors.append(f"{path} 必须是数组")
+            continue
+        for index, item in enumerate(items):
+            item_path = f"{path}[{index}]"
+            if not isinstance(item, Mapping):
+                errors.append(f"{item_path} 必须是对象")
+                continue
+            metric = str(item.get("metric") or "")
+            op = str(item.get("op") or "")
+            if not metric:
+                errors.append(f"{item_path}: 缺 metric")
+            if op not in _COMPARE_OPS:
+                errors.append(f"{item_path}: 未知运算符 {op!r}")
+            elif op not in ("true", "false") and "value" not in item:
+                errors.append(f"{item_path}: 缺 value")
+    return errors
 
 
 def apply_criteria(ctx: "CaseContext", case_id: str, output: str) -> bool:
@@ -107,4 +154,10 @@ def apply_criteria(ctx: "CaseContext", case_id: str, output: str) -> bool:
     return True
 
 
-__all__ = ["apply_criteria", "criteria_for", "evaluate", "parse_measures"]
+__all__ = [
+    "apply_criteria",
+    "criteria_for",
+    "evaluate",
+    "parse_measures",
+    "validate_criteria_config",
+]

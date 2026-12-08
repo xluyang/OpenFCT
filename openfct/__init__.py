@@ -2,7 +2,13 @@
 
 from .case import BaseCase, CaseContext
 from .channel import Channel, MockChannel, NullChannel
-from .criteria import apply_criteria, criteria_for, evaluate, parse_measures
+from .criteria import (
+    apply_criteria,
+    criteria_for,
+    evaluate,
+    parse_measures,
+    validate_criteria_config,
+)
 from .models import CaseResult, Check, SkipCase, Status
 from .registry import REGISTRY, discover_cases, plan_cases, register, select_cases
 from .runner import Runner
@@ -33,6 +39,7 @@ __all__ = [
     "discover_cases",
     "evaluate",
     "parse_measures",
+    "validate_criteria_config",
     "plan_cases",
     "register",
     "resolve_params",

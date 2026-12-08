@@ -75,6 +75,8 @@ class LegacyCase(BaseCase):
 ## 校验时机
 
 - `python -m openfct.cli --plan`：批量校验被计划的 case，错误与资源锁冲突一起打印，退出码 1。
+  同时预检 `criteria.cases` 的判据结构（`metric`、`op`、`value`），未知运算符、缺字段、
+  布尔判据类型问题都会在开跑前报出。
 - 实际运行前：CLI 再校验一次，有错误直接返回 2，不启动任何用例。
 - `Runner.run_one()`：默认也会校验；声明了 schema 的 case 配置不合法时记 ERROR，不执行 `run()`。
   不需要时用 `Runner(validate_config=False)` 关闭。

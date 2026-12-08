@@ -1,7 +1,13 @@
 import unittest
 
 from openfct.case import BaseCase, CaseContext
-from openfct.criteria import apply_criteria, criteria_for, evaluate, parse_measures
+from openfct.criteria import (
+    apply_criteria,
+    criteria_for,
+    evaluate,
+    parse_measures,
+    validate_criteria_config,
+)
 
 
 class Dummy(BaseCase):
@@ -81,6 +87,36 @@ class TestCriteria(unittest.TestCase):
         ctx = CaseContext(None, {}, Dummy())
         self.assertFalse(apply_criteria(ctx, "DEMO-001", ""))
         self.assertEqual(ctx.checks, [])
+
+    def test_boolean_ops_are_strict(self):
+        ok, detail = evaluate(
+            {"metric": "flag", "op": "true", "value": None}, {"flag": "false"}
+        )
+        self.assertFalse(ok)
+        self.assertIn("布尔", detail)
+        ok, _ = evaluate(
+            {"metric": "flag", "op": "false", "value": None}, {"flag": "false"}
+        )
+        self.assertFalse(ok)
+        self.assertTrue(
+            evaluate({"metric": "flag", "op": "true", "value": None}, {"flag": True})[0]
+        )
+
+    def test_validate_criteria_config(self):
+        self.assertEqual(validate_criteria_config({}), [])
+        self.assertEqual(
+            validate_criteria_config(
+                {"criteria": {"cases": {"DEMO-001": [{"metric": "v", "op": "??", "value": 1}]}}}
+            ),
+            ["criteria.cases.DEMO-001[0]: 未知运算符 '??'"],
+        )
+        self.assertEqual(
+            validate_criteria_config(
+                {"criteria": {"cases": {"DEMO-001": [{"metric": "v", "op": ">="}]}}}
+            ),
+            ["criteria.cases.DEMO-001[0]: 缺 value"],
+        )
+        self.assertEqual(validate_criteria_config({"criteria": []}), ["criteria 必须是对象"])
 
 
 if __name__ == "__main__":
