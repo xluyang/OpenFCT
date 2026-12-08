@@ -17,7 +17,7 @@
                                      │ ②
                           ┌──────────▼───────────┐
                           │ Channel 适配器       │ ← 适配者实现
-                          │ SSH / UART / PTY ... │
+                          │ 串口 / 网络 / 私有协议│
                           └──────────────────────┘
 ```
 
@@ -28,21 +28,21 @@
 ### 必须实现
 
 ```python
-from bst_a2000_zhenyu_cob_testkit import BaseCase, CaseContext, register
+from hwtestkit import BaseCase, CaseContext, register
 
 @register(
-    id="MYCASE-001",           # 全局唯一，稳定不变
-    title="一句话说明",
-    tags=("myboard", "spi"),   # 用于 --case 选例
+    id="DEMO-001",             # 全局唯一，稳定不变
+    title="示例用例",
+    tags=("demo", "smoke"),    # 用于 --case 选例
     budget=30.0,               # 预计耗时（秒）
 )
-class MyCase(BaseCase):
+class DemoCase(BaseCase):
     order = 10                 # 执行顺序（数字越小越早）
     needs_transport = False    # 是否占用框架主通道
 
     def run(self, ctx: CaseContext) -> None:
         ok = ...               # 采集事实或执行动作
-        ctx.check("判据名称", ok, "证据文本")
+        ctx.check("采样有效", ok, "证据文本")
 ```
 
 ### 语义约定
@@ -52,7 +52,7 @@ class MyCase(BaseCase):
 | `@register(id=...)` | 稳定唯一标识；改名等于新增一条用例，历史记录断开 |
 | `order` | 排序键；同值按 id 字典序兜底 |
 | `tags` | 支持 `--case` 精确 id → 标签 → id 前缀三级匹配 |
-| `needs_transport` | 占用框架主通道；本项目的用例均为 `False`（自带通道） |
+| `needs_transport` | 声明是否占用框架主通道；占用时由框架协调资源 |
 | `preflight(cfg)` | 返回 `None` 表示可跑，返回字符串表示拒绝原因 |
 | `setup(ctx)` | 建连接、准备资源；`ctx.skip()` 表示环境问题，不算失败 |
 | `run(ctx)` | 执行并逐条 `ctx.check()` |
@@ -65,8 +65,8 @@ class MyCase(BaseCase):
 ```json
 "criteria": {
   "cases": {
-    "MYCASE-001": [
-      {"metric":"rssi_dbm","op":">","value":-80,"title":"信号 > -80 dBm"}
+    "DEMO-001": [
+      {"metric":"value","op":">=","value":1,"title":"采样值 >= 1"}
     ]
   }
 }
@@ -79,8 +79,7 @@ class MyCase(BaseCase):
 
 ### 成熟度
 
-✅ 已实现且有单测（`tests/test_cases.py`、`tests/test_criteria.py`）。
-⚠️ 类名与模块名仍带 `a2000_zhenyu_cob` 前缀，去品牌化中。
+⬜ 契约已定义，核心框架与参考单测待实现。
 
 ---
 
@@ -98,38 +97,29 @@ class Channel:
     def close(self) -> None: ...       # 必须可重入
 ```
 
-### 现有实现参考
-
-`bst_a2000_zhenyu_cob_boardlib.py` 提供：
-
-- `ssh_connect` / `exec_stream` / `exec_interactive` — SSH 与 PTY
-- `SerialConsole` / `open_serial` — 串口
-- `upload_tree` / `chmod_tree` — SFTP 部署
-- `set_keepalive` — 长跑保活
-
-关键点：**SSH 连接进程内复用**（`coblib.ensure_ssh` 带 15s 心跳），每条 case 只开新 exec channel。
-适配者不必为每条 case 重新建连。
+框架不规定通道的具体形态：串口、网络、USB、厂商私有调试协议都可以，
+只要能发送命令并回收输出。建议**连接复用**：进程内保持一条连接，
+每条 case 只开独立会话，既有连接效率又有故障隔离。
 
 ### 预检约定
 
-- 需要独占串口的 case 必须声明 `preflight_ports`，让框架在开跑前检查占用。
-- 连不上板子是**环境问题**，用例应 `ctx.skip()`，不是 FAIL。
+- 需要独占资源的 case 必须声明 `preflight_ports` 之类的前置条件，让框架在开跑前检查占用。
+- 连不上设备是**环境问题**，用例应 `ctx.skip()`，不是 FAIL。
 
 ### 成熟度
 
-⚠️ 能力齐全，但尚未抽象成正式的 `Channel` 接口；当前是与 `boardlib` 具体函数耦合。
-这是去品牌化阶段的首要任务。
+⬜ 接口已定义，实现待核心框架落地。
 
 ---
 
-## 契约 ③ 板端上报协议
+## 契约 ③ 设备上报协议
 
 ### 结构化事实行（schema 1）
 
-板端脚本 Tests **只上报事实，不做阈值判定**。每行格式：
+板端脚本只上报事实，不做阈值判定。每行格式：
 
 ```
-MEASURE {"schema":1,"case":"WIFI-001","metrics":{"ap_count":4,"rssi_dbm":-73}}
+MEASURE {"schema":1,"case":"DEMO-001","metrics":{"count":4,"value":42}}
 ```
 
 | 字段 | 类型 | 约束 |
@@ -148,12 +138,12 @@ MEASURE {"schema":1,"case":"WIFI-001","metrics":{"ap_count":4,"rssi_dbm":-73}}
 
 ```bash
 source "$(dirname "$0")/../_lib/harness.sh"
-harness_init "WIFI-001" "$@"
+harness_init "DEMO-001" "$@"
 
-measure "pci_found=1" "ap_count=4" "rssi_dbm=-73"
-# → MEASURE {"schema":1,"case":"WIFI-001","metrics":{"pci_found":1,"ap_count":4,"rssi_dbm":-73}}
+measure "count=4" "value=42"
+# → MEASURE {"schema":1,"case":"DEMO-001","metrics":{"count":4,"value":42}}
 
-res "pcie_wifi" PASS "采集完成：4 个 AP，最强 -73 dBm"
+res "demo_result" PASS "采集完成"
 finish
 ```
 
@@ -170,15 +160,14 @@ finish
 ### 目录约定
 
 ```
-assets/test_script/
+target_scripts/
 ├── _lib/harness.sh              # 输出协议骨架（只管格式，不含测试逻辑）
 └── cases/<CASE-ID>/run.sh       # 一条 case 一个目录，自包含
 ```
 
 ### 成熟度
 
-✅ schema 1 已实现，WIFI-001 / BT-001 两条为样板，14 项单测覆盖。
-⚠️ 其余 case 仍在用旧结果行路径；铺开是渐进的，见 ROADMAP。
+⬜ schema 1 已定义，参考实现与单测待落地。
 
 ---
 

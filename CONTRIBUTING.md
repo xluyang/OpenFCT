@@ -10,14 +10,16 @@
 
 ## 开发环境
 
+仓库当前是文档骨架，核心框架尚未发布。以下命令描述代码落地后的目标流程：
+
 ```bash
-py -m pip install -r requirements.txt
-py -m unittest discover -s tests      # 全量单测
-py run_suite.py --selftest            # 框架自检，不碰硬件
+python -m pip install -e .
+python -m unittest discover -s tests
+python -m hwtestkit --selftest        # 框架自检，不碰硬件
 ```
 
-仓库自带参考实现（A2000 COB 板）。没有这块板也能开发和跑单测——
-绝大多数改动不碰硬件。
+仓库不绑定任何特定硬件。示例和单测应使用虚拟设备或模拟通道；
+没有真实硬件也能开发和跑测试。
 
 ## 提交前检查
 
@@ -26,6 +28,7 @@ py run_suite.py --selftest            # 框架自检，不碰硬件
 - [ ] 板端脚本改过则 `bash -n` 通过
 - [ ] `.sh` 保持 LF（`.gitattributes` 已锁，别绕过）
 - [ ] 改了契约 → issue 讨论过、`CONTRACT.md` 更新、版本/日期标注
+- [ ] 没有提交凭据、设备私有数据或运行产物（`.gitignore` 已覆盖）
 
 ## 提交规范
 
@@ -35,11 +38,11 @@ py run_suite.py --selftest            # 框架自检，不碰硬件
 类型：feat / fix / docs / test / refactor / chore
 ```
 
-例：`feat: 为 DIO-001 增加判据驱动判定`
+例：`feat: 为判据引擎增加 contains 操作符`
 
 ## 尤其欢迎
 
-1. **第二块板适配** — 这是验证抽象是否成立的关键证据，见 ROADMAP 阶段 3。
+1. **第二套硬件适配** — 这是验证抽象是否成立的关键证据，见 ROADMAP 阶段 3。
 2. **契约评审** — 现在接口还在收敛，早期 feedback 价值最大。
 3. **踩坑记录** — 硬件测试的隐性成本都在坑里；写进 docs 比写进代码更有用。
 
@@ -47,7 +50,9 @@ py run_suite.py --selftest            # 框架自检，不碰硬件
 
 - 不要提"支持所有场景"的大而全 PR；本项目有主张，不做万能引擎。
 - 不要绕过 `CONTRACT.md` 直接改接口。
-- 不要提交 `reports/` 产物、`logs/*.db`、`.sheet-materials/`（`.gitignore` 已覆盖）。
+- 不要把具体项目的 CASE ID、阈值、板型、私有命令或凭据写进仓库；
+  示例一律用通用名称（如 `DEMO-001`）。
+- 不要提交 `reports/`、本地覆盖配置等运行产物。
 
 ## 行为准则
 
