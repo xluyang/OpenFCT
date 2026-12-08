@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import traceback
-from typing import Any, Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any
 
 from .case import CaseContext, Emitter
 from .channel import Channel, NullChannel
@@ -75,6 +77,77 @@ class Runner:
                     # 原始异常优先；关闭异常不覆盖它
         return self.results
 
+    def run_parallel(
+        self,
+        cases: Iterable[type],
+        channel_factory: Callable[[], Channel],
+        stop_on_fail: bool = False,
+    ) -> list[CaseResult]:
+        """并行执行一批用例。
+
+        每条用例独立开通道；声明了资源锁的用例在获取全部锁（按字典序）
+        后才开始。结果按传入顺序返回；stop_on_fail 停止时，未执行的
+        用例不产生结果。
+        """
+        items = list(cases)
+        locks: dict[str, threading.Lock] = {}
+        for cls in items:
+            for name in getattr(cls, "locks", ()) or ():
+                locks.setdefault(str(name), threading.Lock())
+        stop = threading.Event()
+        slots: list[CaseResult | None] = [None] * len(items)
+
+        def worker(index: int, cls: type) -> None:
+            if stop.is_set():
+                return
+            acquired: list[threading.Lock] = []
+            try:
+                for name in sorted(getattr(cls, "locks", ()) or ()):
+                    lock = locks[str(name)]
+                    lock.acquire()
+                    acquired.append(lock)
+                channel = channel_factory()
+                try:
+                    channel.open()
+                    sub = Runner(
+                        channel,
+                        self.cfg,
+                        stop_on_fail=stop_on_fail,
+                        verbose=self.verbose,
+                        validate_config=self.validate_config,
+                        judge=self.judge,
+                        emit=self.emit,
+                    )
+                    slots[index] = sub.run_one(cls)
+                finally:
+                    channel.close()
+            except Exception as exc:
+                slots[index] = CaseResult(
+                    case_id=getattr(cls, "id", cls.__name__),
+                    title=getattr(cls, "title", cls.__name__),
+                    status=Status.ERROR,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            finally:
+                for lock in reversed(acquired):
+                    lock.release()
+                result = slots[index]
+                if result is not None and result.status in (
+                    Status.FAIL,
+                    Status.ERROR,
+                ):
+                    stop.set()
+
+        threads = [
+            threading.Thread(target=worker, args=(index, cls))
+            for index, cls in enumerate(items)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        return [result for result in slots if result is not None]
+
     def run_one(self, cls: type) -> CaseResult:
         started = time.monotonic()
         self._emit_errors = []
@@ -117,7 +190,7 @@ class Runner:
                         traceback.print_exc()
 
         duration = time.monotonic() - started
-        if status is Status.PASS:
+        if status is Status.PASS and ctx is not None:
             if not ctx.checks:
                 status, error = Status.SKIP, error or "用例没有产生任何 check"
             elif any(not check.ok for check in ctx.checks):

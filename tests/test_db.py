@@ -7,13 +7,13 @@ from openfct.db import (
     SCHEMA_VERSION,
     add_case,
     begin_run,
+    connect,
     finish_run,
     init_db,
     query_cases,
     query_checks,
     query_runs,
 )
-from openfct.db import connect
 
 
 class TestDb(unittest.TestCase):

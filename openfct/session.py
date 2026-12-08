@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from .case import BaseCase, CaseContext
 from .channel import Channel, MockChannel, NullChannel
@@ -37,6 +38,8 @@ class SessionOptions:
     mock_responses: list[str] = field(default_factory=list)
     validate_config: bool = True
     use_db: bool = True
+    parallel: int = 1
+    channel_factory: Callable[[], Channel] | None = None
 
 
 @dataclass
@@ -241,7 +244,13 @@ class Session:
                 judge=self._judge,
                 emit=self.emit,
             )
-            results = runner.run(plan.cases)
+            if self.opts.parallel > 1:
+                factory = self.opts.channel_factory or (lambda: self._make_channel())
+                results = runner.run_parallel(
+                    plan.cases, factory, stop_on_fail=self.opts.stop_on_fail
+                )
+            else:
+                results = runner.run(plan.cases)
             if run_id is not None:
                 for seq, result in enumerate(results):
                     add_case(run_id, result, seq, self.opts.db_path)

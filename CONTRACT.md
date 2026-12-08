@@ -122,8 +122,8 @@ class Channel:
 ### 成熟度
 
 🚧 接口已定义，内置 `NullChannel` / `MockChannel` 供离线自检，
-`SshChannel` 为参考适配器（paramiko 可选依赖）；真实硬件适配器由适配者
-提供，第二套硬件验证尚未做。
+`SshChannel` / `SerialChannel` 为参考适配器（paramiko / pyserial 可选依赖，
+均不改核心即可接入）；真实硬件适配器由适配者提供，实机验证建议投产前完成。
 
 ---
 

@@ -19,7 +19,7 @@ class _SelfCheckCase(BaseCase):
     title = "框架自检"
     tags = ("selftest",)
 
-    def run(self, ctx: object) -> None:  # type: ignore[override]
+    def run(self, ctx: object) -> None:
         ctx.log("自检开始")  # type: ignore[attr-defined]
         ctx.send("ping")  # type: ignore[attr-defined]
         out = ctx.recv(0.01)  # type: ignore[attr-defined]
@@ -32,7 +32,7 @@ class _SkipCase(BaseCase):
     id = "SELF-001"
     title = "跳过路径"
 
-    def run(self, ctx: object) -> None:  # type: ignore[override]
+    def run(self, ctx: object) -> None:
         ctx.skip("环境不具备")  # type: ignore[attr-defined]
 
 
@@ -40,7 +40,7 @@ class _ErrorCase(BaseCase):
     id = "SELF-002"
     title = "异常路径"
 
-    def run(self, ctx: object) -> None:  # type: ignore[override]
+    def run(self, ctx: object) -> None:
         raise RuntimeError("boom")
 
 
@@ -48,7 +48,7 @@ class _NoCheckCase(BaseCase):
     id = "SELF-003"
     title = "无判定路径"
 
-    def run(self, ctx: object) -> None:  # type: ignore[override]
+    def run(self, ctx: object) -> None:
         return None
 
 

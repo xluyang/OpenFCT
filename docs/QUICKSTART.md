@@ -80,8 +80,12 @@ python -m openfct.cli --cases-dir my_cases --plan         # 只看计划
 
 - 实时终端：每条用例一行摘要（`--verbose` 展开每条 check）
 - Markdown 报告：`--report report.md`
+- CI 导出：`--junit results.xml` / `--tap results.tap`
 - SQLite 结果库：默认 `results.db`，`--db` 改路径，`--no-db` 关闭
   粒度为 run / case / check 三级，完整交互记录以 JSON 存在 case 行里
+
+多步批次用 `--batch batch.json`（步骤定义见 [BATCH.md](BATCH.md)）；
+单批内需要并发时用 `--parallel N`，并为每个通道提供工厂。
 
 做 GUI 或 CI 时不要解析上面的终端输出：订阅 `Session` 的结构化事件
 （`run_start / case_start / check / case_end / run_end`），字段契约见

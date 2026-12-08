@@ -13,9 +13,13 @@
 核心框架已实现，以下命令可以直接运行：
 
 ```bash
-python -m pip install -e .
+python -m pip install -e ".[dev]"    # 含 ruff / mypy / coverage / build
 python -m unittest discover -s tests
 python -m openfct.cli --selftest    # 框架自检，不碰硬件
+python -m ruff check openfct tests
+python -m mypy openfct
+python -m coverage run -m unittest discover -s tests && python -m coverage report --fail-under=85
+python -m build
 ```
 
 仓库不绑定任何特定硬件。示例和单测应使用虚拟设备或模拟通道；

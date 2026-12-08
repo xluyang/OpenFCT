@@ -1,7 +1,9 @@
+import threading
+import time
 import unittest
 
 from openfct import BaseCase, Runner, Status
-from openfct.channel import Channel, MockChannel
+from openfct.channel import Channel, MockChannel, NullChannel
 
 
 class PassCase(BaseCase):
@@ -103,7 +105,7 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(seen[0].case_id, PassCase.id)
 
     def test_generator_cases_all_run(self):
-        results = Runner().run((cls for cls in [PassCase, PassCase]))
+        results = Runner().run(cls for cls in [PassCase, PassCase])
         self.assertEqual(len(results), 2)
 
     def test_teardown_failure_is_error(self):
@@ -139,6 +141,47 @@ class TestRunner(unittest.TestCase):
         results = runner.run([PassCase, PassCase])
         self.assertEqual(len(results), 2)
         self.assertIn("observer boom", results[0].notes[-1])
+
+    def test_parallel_respects_resource_locks(self):
+        guard = threading.Lock()
+        in_section = [False]
+        overlaps: list[str] = []
+
+        def make_case(cid: str, locks: tuple[str, ...]):
+            def run(self, ctx):
+                if locks:
+                    with guard:
+                        if in_section[0]:
+                            overlaps.append(cid)
+                        in_section[0] = True
+                        time.sleep(0.02)
+                        in_section[0] = False
+                ctx.check("ok", True)
+
+            cls = type(
+                cid,
+                (BaseCase,),
+                {"id": cid, "locks": locks, "run": run},
+            )
+            return cls
+
+        cases = [
+            make_case("L-1", ("res-a",)),
+            make_case("L-2", ("res-a",)),
+            make_case("F-1", ()),
+            make_case("F-2", ()),
+        ]
+        opens = []
+
+        def factory():
+            opens.append(1)
+            return NullChannel()
+
+        results = Runner().run_parallel(cases, factory)
+        self.assertEqual([r.case_id for r in results], ["L-1", "L-2", "F-1", "F-2"])
+        self.assertTrue(all(r.status is Status.PASS for r in results))
+        self.assertEqual(overlaps, [])
+        self.assertEqual(len(opens), 4)
 
 
 if __name__ == "__main__":

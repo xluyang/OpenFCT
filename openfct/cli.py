@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from . import __version__
 from ._selftest import selftest
+from .junit import save_junit
 from .models import Status
 from .session import Session, SessionOptions
+from .tap import save_tap
 
 
 def _default_case_dirs() -> list[Path]:
@@ -31,8 +33,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="JSON 配置文件")
     parser.add_argument("--db", default="results.db", help="SQLite 结果库路径")
     parser.add_argument("--report", help="Markdown 报告输出路径")
+    parser.add_argument("--junit", help="JUnit XML 输出路径（供 CI）")
+    parser.add_argument("--tap", help="TAP 输出路径（供 CI）")
+    parser.add_argument("--batch", help="批次配置文件（JSON，batch.steps 清单）")
+    parser.add_argument("--no-pause", action="store_true", help="批次步骤之间不等待回车")
     parser.add_argument("--no-db", action="store_true", help="不落库")
     parser.add_argument("--stop-on-fail", action="store_true")
+    parser.add_argument("--parallel", type=int, default=1, help="并行执行的最大用例数")
     parser.add_argument("--include-disabled", action="store_true")
     parser.add_argument("--include-human", action="store_true")
     parser.add_argument(
@@ -58,6 +65,7 @@ def _options(args: argparse.Namespace) -> SessionOptions:
         include_human=bool(args.include_human),
         mock_responses=list(args.mock),
         use_db=not args.no_db,
+        parallel=int(args.parallel),
     )
 
 
@@ -66,6 +74,22 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.selftest:
         return selftest(verbose=args.verbose)
+
+    if args.batch:
+        from .batch import run_batch_file
+
+        batch_result = run_batch_file(args.batch, no_pause=args.no_pause)
+        for step in batch_result.steps:
+            if step.result is not None:
+                print(
+                    f"  {step.result.status.value:5s} {step.step.label}  "
+                    f"{len(step.result.cases)} 条"
+                )
+            else:
+                print(f"  ERROR   {step.step.label}  {step.error}")
+        if batch_result.status is Status.PASS:
+            return 0
+        return 1
 
     opts = _options(args)
 
@@ -116,6 +140,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"[!] {message}")
     if opts.report_path is not None:
         print(f"报告: {opts.report_path}")
+    if args.junit:
+        path = save_junit(result.cases, args.junit)
+        print(f"JUnit: {path}")
+    if args.tap:
+        path = save_tap(result.cases, args.tap)
+        print(f"TAP: {path}")
     if result.environment_error:
         return 2
     if result.interrupted:

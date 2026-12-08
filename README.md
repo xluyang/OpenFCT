@@ -7,20 +7,22 @@
 
 ---
 
-## 当前状态：核心内核可用，尚未接真实硬件
+## 当前状态：v0.1.0，可投入使用的内核
 
-框架内核已落地：用例注册、`Session` 编排层、执行器、判据引擎（已接入执行流程）、
-同步事件、报告、三级结果落库、CLI。示例使用虚拟数据，单测与自检都不碰硬件。
-**真实硬件适配与第二套硬件验证尚未做**。
+框架内核与配套工程已落地：用例注册、`Session` 编排层、执行器、判据引擎、
+结构化事件、环境预检、批次编排与并行调度、报告、三级结果落库、JUnit/TAP 导出、
+CLI。`SshChannel` / `SerialChannel` 两个参考适配器与板端 `harness.sh` 已就绪，
+全部以离线方式验证。**在特定硬件上投产前，仍建议先做一次实机适配验证**。
 
 | 阶段 | 状态 |
 |---|---|
 | 文档骨架 + 契约定义 | ✅ |
 | 核心框架实现（注册表 / 执行器 / 判据引擎） | ✅ 当前 |
-| 参考适配示例（虚拟设备，不绑定具体硬件） | ✅ |
+| 参考适配器（`SshChannel` / `SerialChannel` / `MockChannel`） | ✅ |
+| 批次编排 + 并行调度 + JUnit/TAP 导出 | ✅ |
 | 板端 `harness.sh` 参考实现（含 `on_exit` 清理钩子） | ✅ 当前 |
-| 第二套硬件验证 | ⬜ 计划中 |
-| 首次发布 | ⬜ 计划中 |
+| 实机适配验证（建议投产前做） | ⬜ 建议 |
+| 首次发布 | ✅ v0.1.0 |
 
 ## 它解决什么问题
 
@@ -46,10 +48,11 @@
 
 ```bash
 python -m pip install -e .                       # 可选，装出 openfct 命令
-python -m unittest discover -s tests             # 76 项单测
+python -m unittest discover -s tests             # 99 项单测
 python -m openfct.cli --selftest               # 13 项框架自检
 python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
     --config examples/config.json --no-db        # 离线跑一条示例
+python -m openfct.cli --batch examples/hello_world/batch.json --no-pause  # 批次
 ```
 
 ## 设计原则
@@ -68,6 +71,7 @@ python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
 | [docs/CONFIG_CONTRACT.md](docs/CONFIG_CONTRACT.md) | 配置三类归属、参数 schema 与校验 |
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 上手路径；如何写自己的第一条 case |
 | [docs/ADAPTER_GUIDE.md](docs/ADAPTER_GUIDE.md) | mock 流程与自定义 case / Channel 适配教程 |
+| [docs/BATCH.md](docs/BATCH.md) | 批次编排与并行执行 |
 | [docs/EVENTS.md](docs/EVENTS.md) | 结构化事件契约：GUI / CI 接入面 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、数据流、为什么这样切 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 实现顺序与门槛 |

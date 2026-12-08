@@ -38,13 +38,13 @@ class Channel(ABC):
         if not terminator:
             raise ValueError("terminator 不能为空")
         buffer = getattr(self, "_recv_until_buffer", "")
-        setattr(self, "_recv_until_buffer", "")
+        self._recv_until_buffer = ""
         deadline = time.monotonic() + timeout if timeout is not None else None
         while True:
             index = buffer.find(terminator)
             if index >= 0:
                 end = index + len(terminator)
-                setattr(self, "_recv_until_buffer", buffer[end:])
+                self._recv_until_buffer = buffer[end:]
                 return buffer[:end]
             if deadline is not None:
                 remaining = deadline - time.monotonic()
@@ -60,7 +60,7 @@ class Channel(ABC):
                 if remaining > 0:
                     time.sleep(min(0.01, remaining))
 
-    def __enter__(self) -> "Channel":
+    def __enter__(self) -> Channel:
         self.open()
         return self
 

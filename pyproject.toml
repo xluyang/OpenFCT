@@ -1,16 +1,45 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "openfct"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "An opinionated, hardware-agnostic framework for organizing hardware tests"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "luyang" }]
+keywords = ["hardware", "testing", "embedded", "serial", "ssh", "lab"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/xluyang/OpenFCT"
+Documentation = "https://github.com/xluyang/OpenFCT#readme"
+Issues = "https://github.com/xluyang/OpenFCT/issues"
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5"]
+ssh = ["paramiko>=3.0"]
+dev = [
+    "build>=1.0",
+    "coverage>=7.0",
+    "mypy>=1.10",
+    "ruff>=0.9",
+    "types-paramiko>=3.4",
+    "types-pyserial>=3.5",
+]
 
 [project.scripts]
 openfct = "openfct.cli:main"
@@ -18,3 +47,30 @@ openfct = "openfct.cli:main"
 [tool.setuptools.packages.find]
 include = ["openfct*"]
 exclude = ["tests*", "examples*"]
+
+[tool.setuptools.package-data]
+openfct = ["py.typed"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+check_untyped_defs = true
+disallow_untyped_defs = false
+warn_unused_ignores = true
+exclude = ["tests", "examples"]
+
+[tool.coverage.run]
+source = ["openfct"]
+omit = ["openfct/_selftest.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

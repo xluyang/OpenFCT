@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any
 
 from .channel import Channel, NullChannel
 from .models import Check, SkipCase
@@ -19,7 +20,7 @@ class CaseContext:
         self,
         channel: Channel | None,
         cfg: Mapping[str, Any] | None,
-        case: "BaseCase",
+        case: BaseCase,
         emit: Emitter | None = None,
     ) -> None:
         self.channel = channel if channel is not None else NullChannel()
@@ -114,6 +115,7 @@ class BaseCase(ABC):
 
     def setup(self, ctx: CaseContext) -> None:
         """前置准备。条件不满足时调用 ctx.skip()。"""
+        return None
 
     @abstractmethod
     def run(self, ctx: CaseContext) -> None:
@@ -121,6 +123,7 @@ class BaseCase(ABC):
 
     def teardown(self, ctx: CaseContext) -> None:
         """收尾还原。即使 run 抛异常也会执行。"""
+        return None
 
 
 __all__ = ["BaseCase", "CaseContext"]

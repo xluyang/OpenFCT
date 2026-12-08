@@ -10,6 +10,8 @@ venv/
 # 测试/工具缓存
 .pytest_cache/
 .mypy_cache/
+.coverage
+htmlcov/
 
 # 本地私有配置（凭据等），绝不进版本库
 *.local.json

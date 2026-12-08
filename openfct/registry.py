@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Callable, Iterable, Mapping
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .case import BaseCase
@@ -39,10 +40,10 @@ def register(
     budget: float | None = None,
     locks: Iterable[str] = (),
     human: bool = False,
-) -> Callable[[type["BaseCase"]], type["BaseCase"]]:
+) -> Callable[[type[BaseCase]], type[BaseCase]]:
     """把用例类登记进全局注册表。id 必须稳定唯一。"""
 
-    def deco(cls: type["BaseCase"]) -> type["BaseCase"]:
+    def deco(cls: type[BaseCase]) -> type[BaseCase]:
         target = _ACTIVE_REGISTRY.get()
         if target is None:
             target = REGISTRY
@@ -114,17 +115,17 @@ def discover_cases(
     return loaded, errors
 
 
-def order_cases(cases: Iterable[type["BaseCase"]]) -> list[type["BaseCase"]]:
+def order_cases(cases: Iterable[type[BaseCase]]) -> list[type[BaseCase]]:
     """按 order 升序，同值按 id 字典序兜底。"""
     return sorted(cases, key=lambda cls: (getattr(cls, "order", 999), cls.id))
 
 
 def select_cases(
-    registry: Mapping[str, type["BaseCase"]],
+    registry: Mapping[str, type[BaseCase]],
     tokens: Iterable[str],
     *,
     include_disabled: bool = False,
-) -> tuple[list[type["BaseCase"]], list[str]]:
+) -> tuple[list[type[BaseCase]], list[str]]:
     """点名选例：精确 id → 标签 → id 前缀；返回 (用例列表, 未识别 token)。"""
     picked: list[str] = []
     unknown: list[str] = []
@@ -154,7 +155,11 @@ def select_cases(
             unknown.append(token)
 
     seen: set[str] = set()
-    ordered_ids = [cid for cid in picked if not (cid in seen or seen.add(cid))]
+    ordered_ids: list[str] = []
+    for cid in picked:
+        if cid not in seen:
+            seen.add(cid)
+            ordered_ids.append(cid)
     classes = [
         registry[cid]
         for cid in ordered_ids
@@ -164,7 +169,7 @@ def select_cases(
 
 
 def plan_cases(
-    cases: Iterable[type["BaseCase"]],
+    cases: Iterable[type[BaseCase]],
 ) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
     """生成计划表，并列出同批冲突的资源锁 `(锁名, 先占用者, 后占用者)`。"""
     rows: list[dict[str, Any]] = []
@@ -172,7 +177,7 @@ def plan_cases(
     conflicts: list[tuple[str, str, str]] = []
 
     for cls in cases:
-        row = {
+        row: dict[str, Any] = {
             "case_id": cls.id,
             "title": cls.title,
             "order": getattr(cls, "order", 999),

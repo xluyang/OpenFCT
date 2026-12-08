@@ -1,0 +1,9 @@
+{
+  "cases": {
+    "HELLO-001": {
+      "params": {
+        "minimum": 1.0
+      }
+    }
+  }
+}

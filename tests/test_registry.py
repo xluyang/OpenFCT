@@ -3,7 +3,6 @@ import unittest
 from pathlib import Path
 
 from openfct import BaseCase
-from openfct import Session, SessionOptions
 from openfct.registry import (
     REGISTRY,
     Registry,

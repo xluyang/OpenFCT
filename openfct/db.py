@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any
 
 from .models import CaseResult
 
@@ -96,6 +97,7 @@ def begin_run(
                 json.dumps(dict(meta or {}), ensure_ascii=False),
             ),
         )
+        assert cur.lastrowid is not None
         return int(cur.lastrowid)
 
 
@@ -122,6 +124,7 @@ def add_case(
                 json.dumps(result.transcript, ensure_ascii=False),
             ),
         )
+        assert cur.lastrowid is not None
         case_row_id = int(cur.lastrowid)
         conn.executemany(
             """INSERT INTO checks (case_row_id, seq, name, ok, detail)

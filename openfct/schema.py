@@ -7,8 +7,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 _MISSING = object()
 
@@ -139,7 +140,7 @@ def validate_case_config(cfg: Mapping[str, Any] | None, cls: type) -> list[str]:
     return errors
 
 
-def resolve_params(cfg: Mapping[str, Any] | None, cls: type) -> dict[str, Any]:
+def resolve_params(cfg: Mapping[str, Any] | None, cls: Any) -> dict[str, Any]:
     """取出参数并填入默认值。假定已通过校验；不校验、不抛异常。"""
     spec = spec_of(cls)
     _path, node = _section(cfg, cls)

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import json
 import re
-from typing import TYPE_CHECKING, Any, Mapping
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .case import CaseContext
@@ -65,8 +66,9 @@ def _compare(got: Any, op: str, want: Any) -> bool:
         try:
             a, b = float(got), float(want)
         except (TypeError, ValueError):
-            a, b = str(got), str(want)
-        return (a == b) if op == "==" else (a != b)
+            sa, sb = str(got), str(want)
+            return sa == sb if op == "==" else sa != sb
+        return a == b if op == "==" else a != b
     if op == "contains":
         return str(want) in str(got)
     if op == "true":
@@ -141,7 +143,7 @@ def validate_criteria_config(cfg: Mapping[str, Any] | None) -> list[str]:
     return errors
 
 
-def apply_criteria(ctx: "CaseContext", case_id: str, output: str) -> bool:
+def apply_criteria(ctx: CaseContext, case_id: str, output: str) -> bool:
     """把判据逐条记成 ctx.check()。返回是否走了判据路径。"""
     rules = criteria_for(ctx.cfg, case_id)
     if rules is None:

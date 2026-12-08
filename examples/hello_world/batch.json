@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {
+      "label": "模板冒烟",
+      "case_dirs": ["cases"],
+      "cases": ["HELLO-001"],
+      "config": "config.json",
+      "use_db": false
+    }
+  ]
+}
