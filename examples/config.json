@@ -5,5 +5,17 @@
         "value": 42
       }
     }
+  },
+  "criteria": {
+    "cases": {
+      "DEMO-003": [
+        {
+          "metric": "value",
+          "op": ">=",
+          "value": 40,
+          "title": "测量值达到下限"
+        }
+      ]
+    }
   }
 }

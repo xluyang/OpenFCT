@@ -19,6 +19,9 @@ python -m openfct.cli --cases-dir examples/cases --plan
 
 四步分别验证：单测、框架链路、用例注册、批次编排。全部通过再接设备。
 
+更多覆盖通道收发、MEASURE 判据、失败路径和自定义 Channel 注入的可运行示例，
+见 [适配教程](ADAPTER_GUIDE.md)。
+
 ## 2. 看懂一条用例
 
 `examples/cases/demo_001.py`：
