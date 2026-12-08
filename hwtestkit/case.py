@@ -1,0 +1,92 @@
+"""用例基类与运行期上下文。"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any, Iterable, Mapping
+
+from .channel import Channel, NullChannel
+from .models import Check, SkipCase
+
+
+class CaseContext:
+    """用例在运行时能拿到的一切：通道、配置、判定、记录。"""
+
+    def __init__(
+        self,
+        channel: Channel | None,
+        cfg: Mapping[str, Any] | None,
+        case: "BaseCase",
+    ) -> None:
+        self.channel = channel or NullChannel()
+        self.cfg = dict(cfg or {})
+        self.case = case
+        self.checks: list[Check] = []
+        self.notes: list[str] = []
+        self.data: dict[str, Any] = {}
+        self.transcript: list[tuple[str, str]] = []
+
+    def send(self, data: str) -> None:
+        self.channel.send(data)
+        self.transcript.append(("SEND", data))
+
+    def recv(self, timeout: float = 1.0) -> str:
+        out = self.channel.recv(timeout)
+        self.transcript.append(("RECV", out))
+        return out
+
+    def check(self, name: str, ok: bool, detail: str = "") -> bool:
+        self.checks.append(Check(name=name, ok=bool(ok), detail=detail))
+        return bool(ok)
+
+    def check_eq(self, name: str, got: Any, want: Any) -> bool:
+        return self.check(f"{name} == {want}", got == want, f"实际 {got}")
+
+    def check_in(self, name: str, got: Any, allowed: Iterable[Any]) -> bool:
+        allowed = list(allowed)
+        return self.check(f"{name} in {allowed}", got in allowed, f"实际 {got}")
+
+    def check_contains(self, name: str, text: str, needle: str) -> bool:
+        ok = needle in text
+        return self.check(
+            f"{name} 含 {needle!r}", ok, "" if ok else f"实际输出: {text[:120]!r}"
+        )
+
+    def skip(self, reason: str) -> None:
+        raise SkipCase(reason)
+
+    def log(self, msg: str) -> None:
+        self.notes.append(msg)
+
+    def save(self, key: str, value: Any) -> None:
+        self.data[key] = value
+
+    def load(self, key: str, default: Any = None) -> Any:
+        return self.data.get(key, default)
+
+
+class BaseCase(ABC):
+    """用例基类。必须实现 run()，setup/teardown 按需覆写。"""
+
+    id: str = ""
+    title: str = ""
+    tags: tuple[str, ...] = ()
+    enabled: bool = True
+    order: int = 999
+    budget: float | None = None
+    locks: tuple[str, ...] = ()
+    human: bool = False
+    needs_transport: bool = True
+
+    def setup(self, ctx: CaseContext) -> None:
+        """前置准备。条件不满足时调用 ctx.skip()。"""
+
+    @abstractmethod
+    def run(self, ctx: CaseContext) -> None:
+        """测试主体。判定都通过 ctx.check() 记录。"""
+
+    def teardown(self, ctx: CaseContext) -> None:
+        """收尾还原。即使 run 抛异常也会执行。"""
+
+
+__all__ = ["BaseCase", "CaseContext"]

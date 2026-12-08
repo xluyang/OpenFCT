@@ -1,103 +1,88 @@
-# 十分钟上手（目标流程）
+# 十分钟上手
 
-本仓库当前是文档骨架，框架代码尚未发布。本文描述代码落地后的目标用法；
-契约以 [CONTRACT.md](../CONTRACT.md) 为准。
+框架内核已实现；示例用虚拟数据，不碰真实硬件。契约以 [CONTRACT.md](../CONTRACT.md) 为准。
 
 ## 0. 环境
 
 - Python ≥ 3.11
-- Windows / Linux / macOS
-- 运行依赖以代码落地后的 `pyproject.toml` 为准
+- 无第三方运行依赖；标准库就能跑全部单测与自检
+- `python -m pip install -e .` 可选，用于装出 `hwtestkit` 命令（下例用模块方式调用）
 
-## 1. 不碰硬件，先自检（代码落地后）
+## 1. 不碰硬件，先自检
 
 ```bash
-python -m hwtestkit --selftest
-python -m hwtestkit --list
-python -m hwtestkit --plan
+python -m unittest discover -s tests
+python -m hwtestkit.cli --selftest
+python -m hwtestkit.cli --cases-dir examples/cases --list
+python -m hwtestkit.cli --cases-dir examples/cases --plan
 ```
 
-三步分别验证：框架链路、用例注册、批次编排。全部通过再接设备。
+四步分别验证：单测、框架链路、用例注册、批次编排。全部通过再接设备。
 
 ## 2. 看懂一条用例
+
+`examples/cases/demo_001.py`：
 
 ```python
 from hwtestkit import BaseCase, register
 
 @register(
     id="DEMO-001",
-    title="示例用例",
+    title="示例：配置值校验",
     tags=("demo", "smoke"),
-    budget=30.0,
+    budget=1.0,
 )
 class DemoCase(BaseCase):
     order = 10
-    SCRIPT = "cases/DEMO-001/run.sh"   # 可选：由板端脚本执行的用例才需要
+
+    def run(self, ctx) -> None:
+        value = int(ctx.cfg.get("demo", {}).get("value", 42))
+        ctx.check("示例值 >= 1", value >= 1, f"value={value}")
 ```
 
-`id` 是稳定标识，`tags` 用于点名，`SCRIPT` 指向一条 case 自己的板端脚本。
-纯 Python 用例不需要 `SCRIPT`，直接在 `run(ctx)` 里采集并 `ctx.check()`。
+`id` 是稳定标识，`tags` 用于点名，`order` 决定默认执行顺序。
+判定一律走 `ctx.check()`，用例不自己写死 PASS。
 
-## 3. 写自己的第一条 case（推荐路径）
+## 3. 写自己的第一条 case
 
-### 3a. 判据驱动（新方式）
+1. 在用例目录新建 `my_case.py`（下划线开头的文件会被当作模板跳过）。
+2. 用 `@register(id="MY-001", title=..., tags=(...))` 声明一条用例。
+3. 在 `run(ctx)` 里采集事实并逐条 `ctx.check()`；前置条件不满足就 `ctx.skip()`。
+4. 需要设备时实现自己的 `Channel`（`open/send/recv/close`），通过
+   `Runner(channel, cfg)` 注入；不需要设备的用例用默认 `NullChannel` 即可。
+5. 跑单测和 `--list`，确认用例被注册。
 
-1. **板端**：在 `target_scripts/cases/<你的CASE-ID>/` 下写 `run.sh`：
-
-   ```bash
-   source "$(dirname "$0")/../_lib/harness.sh"
-   harness_init "<你的CASE-ID>" "$@"
-
-   measure "value=42" "count=4" "status=1"   # 只上报事实
-   res "demo_result" PASS "采集完成"
-   finish
-   ```
-
-   一条 case 一个目录，自包含测试逻辑，不依赖其他 case。
-
-2. **主机**：写一个 `BaseCase` 子类，用 `@register` 声明 `id / title / tags / order`，
-   并设置 `SCRIPT = "cases/<你的CASE-ID>/run.sh"`。
-
-3. **config**：给该 CASE ID 配判据：
-
-   ```json
-   "criteria": { "cases": {
-     "<你的CASE-ID>": [
-       {"metric":"value","op":">=","value":1,"title":"采样值 >= 1"}
-     ]
-   }}
-   ```
-
-4. 跑自检与单测，确认用例被注册、顺序正确。
-
+判据驱动的用法：把阈值写进 config 的 `criteria.cases.<CASE ID>`，
+板端上报 `MEASURE` 事实行，框架用 `apply_criteria()` 逐条 `ctx.check()`。
 改阈值只改 config，不用改脚本、不用重传、不用重测。
 
-### 3b. 结果行判定（兼容旧脚本）
-
-不配 `criteria` 即可。板端 `res <selector> PASS|FAIL <detail>`，
-主机按汇总区行首那一行判定。
-
-## 4. 点名运行（代码落地后）
+## 4. 点名运行
 
 ```bash
-python -m hwtestkit --case DEMO-001   # 精确 id
-python -m hwtestkit --case demo       # 按标签点一组
-python -m hwtestkit --plan            # 按配置编排全批
+python -m hwtestkit.cli --cases-dir my_cases --case MY-001
+python -m hwtestkit.cli --cases-dir my_cases --case smoke   # 按标签点一组
+python -m hwtestkit.cli --cases-dir my_cases --all          # 全跑
+python -m hwtestkit.cli --cases-dir my_cases --plan         # 只看计划
 ```
+
+`--case` 支持精确 id → 标签 → id 前缀三级匹配，可重复传入。
+`--stop-on-fail` 让首条失败后提前停止；默认失败局部化，继续跑完其余用例。
 
 ## 5. 看结果
 
-- 实时终端：ANSI 彩色状态（非 TTY 自动降级）
-- 报告：运行目录下的 `summary.md`
-- 历史：SQLite 结果库；GUI 为可选组件
+- 实时终端：每条用例一行摘要（`--verbose` 展开每条 check）
+- Markdown 报告：`--report report.md`
+- SQLite 结果库：默认 `results.db`，`--db` 改路径，`--no-db` 关闭
+  粒度为 run / case / check 三级，完整交互记录以 JSON 存在 case 行里
 
 ## 常见坑
 
 | 现象 | 原因 |
 |---|---|
-| `bad interpreter` | `.sh` 被检出成 CRLF；`.gitattributes` 已锁 LF |
-| 连不上设备 | 用例会 SKIP 而非 FAIL；检查通道配置与连接 |
-| 一条 case 红一片 | 确认已按"一 case 一目录"拆分，不再共用大脚本 |
+| `--list` 看不到用例 | 目录传错，或文件名以下划线开头；模板不会被加载 |
+| 连不上设备 | 用例应 SKIP 而非 FAIL；检查自己的 Channel 实现 |
+| 一条 case 红一片 | 确认没有用大脚本 `--only` 分发，一 case 一目录 |
 | 有测量值却判 FAIL | 检查 schema/case 是否匹配；测量为 `null` 一律 FAIL |
+| 临时目录删不掉 | SQLite 连接未关闭；框架内已用 `_connection()` 显式关闭 |
 
 契约细节见 [CONTRACT.md](../CONTRACT.md)；实现顺序见 [ROADMAP.md](ROADMAP.md)。

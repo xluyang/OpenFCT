@@ -10,12 +10,12 @@
 
 ## 开发环境
 
-仓库当前是文档骨架，核心框架尚未发布。以下命令描述代码落地后的目标流程：
+核心框架已实现，以下命令可以直接运行：
 
 ```bash
 python -m pip install -e .
 python -m unittest discover -s tests
-python -m hwtestkit --selftest        # 框架自检，不碰硬件
+python -m hwtestkit.cli --selftest    # 框架自检，不碰硬件
 ```
 
 仓库不绑定任何特定硬件。示例和单测应使用虚拟设备或模拟通道；

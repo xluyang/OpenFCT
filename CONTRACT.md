@@ -76,10 +76,12 @@ class DemoCase(BaseCase):
 
 **路径 B：结果行判定（兼容旧脚本）** — 未配判据时，按板端汇总区行首
 `name PASS|FAIL detail` 判定；过程行 `[PASS]` 与失败明细 `✗` 不参与。
+该路径依赖板端 `harness.sh` 的参考实现，尚在阶段 2。
 
 ### 成熟度
 
-⬜ 契约已定义，核心框架与参考单测待实现。
+✅ 注册表 / `BaseCase` / `CaseContext` / `Runner` 已实现；单测覆盖 PASS / FAIL /
+SKIP / ERROR 派生、失败局部化与 `stop_on_fail`。
 
 ---
 
@@ -108,7 +110,8 @@ class Channel:
 
 ### 成熟度
 
-⬜ 接口已定义，实现待核心框架落地。
+🚧 接口已定义，内置 `NullChannel` / `MockChannel` 供离线自检；
+真实硬件适配器由适配者提供，第二套硬件验证尚未做。
 
 ---
 
@@ -167,7 +170,8 @@ target_scripts/
 
 ### 成熟度
 
-⬜ schema 1 已定义，参考实现与单测待落地。
+✅ schema 1 解析、判据计算、缺失/`null` 判 FAIL 已实现并有单测；
+板端 `harness.sh` 参考实现在阶段 2。
 
 ---
 

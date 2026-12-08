@@ -3,20 +3,21 @@
 > 面向嵌入式硬件的测试框架：把**编排、判定、日志、报告**做成通用底座，
 > 让每个团队只写自己的**测试用例**和**设备适配**。
 
-许可证：[MIT](LICENSE) · Python ≥ 3.11（规划）
+许可证：[MIT](LICENSE) · Python ≥ 3.11
 
 ---
 
-## 当前状态：文档骨架阶段
+## 当前状态：核心内核可用，尚未接真实硬件
 
-本仓库**目前只有文档，没有代码**。这是有意为之的第一步：先把边界和契约定清楚，
-再实现框架。下文的接口、命令、目录结构**描述的是目标形态**，当前还不能运行。
+框架内核已落地：用例注册、执行器、判据引擎、报告、三级结果落库、CLI。
+示例使用虚拟数据，单测与自检都不碰硬件。**真实硬件适配与第二套硬件验证尚未做**。
 
 | 阶段 | 状态 |
 |---|---|
-| 文档骨架 + 契约定义 | ✅ 当前 |
-| 核心框架实现（注册表 / 执行器 / 判据引擎） | ⬜ 下一步 |
-| 参考适配示例（虚拟设备，不绑定具体硬件） | ⬜ 计划中 |
+| 文档骨架 + 契约定义 | ✅ |
+| 核心框架实现（注册表 / 执行器 / 判据引擎） | ✅ 当前 |
+| 参考适配示例（虚拟设备，不绑定具体硬件） | ✅ |
+| 板端 `harness.sh` 参考实现 | ⬜ 计划中 |
 | 第二套硬件验证 | ⬜ 计划中 |
 | 首次发布 | ⬜ 计划中 |
 
@@ -40,6 +41,16 @@
 
 正式定义、版本协商、示例见 [CONTRACT.md](CONTRACT.md)。
 
+## 快速验证（不需要硬件）
+
+```bash
+python -m pip install -e .                       # 可选，装出 hwtestkit 命令
+python -m unittest discover -s tests             # 44 项单测
+python -m hwtestkit.cli --selftest               # 13 项框架自检
+python -m hwtestkit.cli --cases-dir examples/cases --case DEMO-001 \
+    --config examples/config.json --no-db        # 离线跑一条示例
+```
+
 ## 设计原则
 
 - **判据在主机，事实在设备**：阈值属于配置和需求，不属于脚本。改判据不用重传脚本。
@@ -53,7 +64,7 @@
 | 文档 | 内容 |
 |---|---|
 | [CONTRACT.md](CONTRACT.md) | 三条契约的正式定义、版本策略、示例 |
-| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 上手路径；如何写自己的第一条 case（代码落地后适用） |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 上手路径；如何写自己的第一条 case |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、数据流、为什么这样切 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 实现顺序与门槛 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 如何贡献 |

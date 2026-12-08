@@ -1,0 +1,175 @@
+"""用例注册与选例。
+
+入口不维护用例名单：用例用 @register 自报字段，框架负责发现、点名和排序。
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+
+if TYPE_CHECKING:
+    from .case import BaseCase
+
+
+REGISTRY: dict[str, type["BaseCase"]] = {}
+
+
+def register(
+    id: str,
+    title: str = "",
+    tags: Iterable[str] = (),
+    enabled: bool = True,
+    *,
+    budget: float | None = None,
+    locks: Iterable[str] = (),
+    human: bool = False,
+) -> Callable[[type["BaseCase"]], type["BaseCase"]]:
+    """把用例类登记进全局注册表。id 必须稳定唯一。"""
+
+    def deco(cls: type["BaseCase"]) -> type["BaseCase"]:
+        cls.id = id
+        cls.title = title or cls.__name__
+        cls.tags = tuple(tags)
+        cls.enabled = bool(enabled)
+        cls.budget = budget
+        cls.locks = tuple(locks)
+        cls.human = bool(human)
+        if id in REGISTRY:
+            raise ValueError(f"用例 id 重复: {id}")
+        REGISTRY[id] = cls
+        return cls
+
+    return deco
+
+
+def reset_registry() -> None:
+    """清空注册表。仅供单测使用。"""
+    REGISTRY.clear()
+
+
+def discover_cases(
+    *dirs: str | Path, verbose: bool = False
+) -> tuple[list[str], list[tuple[str, str]]]:
+    """导入目录下的用例文件，触发 @register。
+
+    文件名以下划线开头的视为模板，不加载。单个文件报错不影响其他文件，
+    错误以 `(文件名, 原因)` 返回，由入口决定是否显示。
+    """
+    loaded: list[str] = []
+    errors: list[tuple[str, str]] = []
+
+    for directory in dirs:
+        root = Path(directory)
+        if not root.is_dir():
+            continue
+        for path in sorted(root.glob("*.py")):
+            if path.name.startswith("_"):
+                continue
+            module_name = f"hwtestkit_user_case_{abs(hash(str(path.resolve())))}"
+            try:
+                spec = importlib.util.spec_from_file_location(module_name, path)
+                if spec is None or spec.loader is None:
+                    raise ImportError("无法构造模块加载器")
+                module = importlib.util.module_from_spec(spec)
+                sys.modules[module_name] = module
+                spec.loader.exec_module(module)
+                loaded.append(path.name)
+            except Exception as exc:  # 一条坏用例不能拖垮整个发现过程
+                sys.modules.pop(module_name, None)
+                errors.append((path.name, f"{type(exc).__name__}: {exc}"))
+
+    if verbose and loaded:
+        print(f"[*] 已加载用例文件: {', '.join(loaded)}")
+    for name, reason in errors:
+        print(f"[!] 加载用例文件 {name} 失败: {reason}")
+    return loaded, errors
+
+
+def order_cases(cases: Iterable[type["BaseCase"]]) -> list[type["BaseCase"]]:
+    """按 order 升序，同值按 id 字典序兜底。"""
+    return sorted(cases, key=lambda cls: (getattr(cls, "order", 999), cls.id))
+
+
+def select_cases(
+    registry: Mapping[str, type["BaseCase"]],
+    tokens: Iterable[str],
+    *,
+    include_disabled: bool = False,
+) -> tuple[list[type["BaseCase"]], list[str]]:
+    """点名选例：精确 id → 标签 → id 前缀；返回 (用例列表, 未识别 token)。"""
+    picked: list[str] = []
+    unknown: list[str] = []
+    lowered = {cid.lower(): cid for cid in registry}
+
+    for raw in tokens:
+        for token in str(raw).split(","):
+            token = token.strip()
+            if not token:
+                continue
+            key = token.lower()
+            if key in lowered:
+                picked.append(lowered[key])
+                continue
+            by_tag = [
+                cid
+                for cid, cls in registry.items()
+                if key in (str(tag).lower() for tag in cls.tags)
+            ]
+            if by_tag:
+                picked.extend(by_tag)
+                continue
+            by_prefix = [cid for cid in registry if cid.lower().startswith(key)]
+            if by_prefix:
+                picked.extend(by_prefix)
+                continue
+            unknown.append(token)
+
+    seen: set[str] = set()
+    ordered_ids = [cid for cid in picked if not (cid in seen or seen.add(cid))]
+    classes = [
+        registry[cid]
+        for cid in ordered_ids
+        if include_disabled or bool(getattr(registry[cid], "enabled", True))
+    ]
+    return order_cases(classes), unknown
+
+
+def plan_cases(
+    cases: Iterable[type["BaseCase"]],
+) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
+    """生成计划表，并列出同批冲突的资源锁 `(锁名, 先占用者, 后占用者)`。"""
+    rows: list[dict[str, Any]] = []
+    holders: dict[str, str] = {}
+    conflicts: list[tuple[str, str, str]] = []
+
+    for cls in cases:
+        row = {
+            "case_id": cls.id,
+            "title": cls.title,
+            "order": getattr(cls, "order", 999),
+            "budget": getattr(cls, "budget", None),
+            "tags": list(getattr(cls, "tags", ())),
+            "locks": list(getattr(cls, "locks", ())),
+            "human": bool(getattr(cls, "human", False)),
+        }
+        rows.append(row)
+        for lock in row["locks"]:
+            if lock in holders:
+                conflicts.append((lock, holders[lock], cls.id))
+            else:
+                holders[lock] = cls.id
+    return rows, conflicts
+
+
+__all__ = [
+    "REGISTRY",
+    "discover_cases",
+    "order_cases",
+    "plan_cases",
+    "register",
+    "reset_registry",
+    "select_cases",
+]

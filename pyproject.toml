@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hwtestkit"
+version = "0.1.0.dev0"
+description = "An opinionated, hardware-agnostic framework for organizing hardware tests"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "luyang" }]
+dependencies = []
+
+[project.scripts]
+hwtestkit = "hwtestkit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hwtestkit*"]
+exclude = ["tests*", "examples*"]
