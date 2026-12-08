@@ -53,7 +53,7 @@ class DemoCase(BaseCase):
 | `order` | 排序键；同值按 id 字典序兜底 |
 | `tags` | 支持 `--case` 精确 id → 标签 → id 前缀三级匹配 |
 | `needs_transport` | 声明是否占用框架主通道；占用时由框架协调资源 |
-| `preflight(cfg)` | 返回 `None` 表示可跑，返回字符串表示拒绝原因 |
+| `preflight(cfg)` | 类级环境预检（写成 staticmethod/classmethod）。返回 `None` 或空列表表示可跑；返回字符串或字符串列表表示拒绝原因。任何一条不成立：整批不执行，记“环境不成立”，不算 FAIL/ERROR |
 | `setup(ctx)` | 建连接、准备资源；`ctx.skip()` 表示环境问题，不算失败 |
 | `run(ctx)` | 执行并逐条 `ctx.check()` |
 | `teardown(ctx)` | 恢复现场（可选） |
@@ -81,7 +81,8 @@ class DemoCase(BaseCase):
 ### 成熟度
 
 ✅ 注册表 / `BaseCase` / `CaseContext` / `Runner` / `Session` 已实现；单测覆盖
-PASS / FAIL / SKIP / ERROR 派生、失败局部化、`stop_on_fail`、判据自动接入与事件发射。
+PASS / FAIL / SKIP / ERROR 派生、失败局部化、`stop_on_fail`、判据自动接入、
+`preflight` 环境预检与结构化事件发射。
 
 ---
 
@@ -107,6 +108,11 @@ class Channel:
 框架不规定通道的具体形态：串口、网络、USB、厂商私有调试协议都可以，
 只要能发送命令并回收输出。建议**连接复用**：进程内保持一条连接，
 每条 case 只开独立会话，既有连接效率又有故障隔离。
+
+### 事件：GUI / CI 的接入面
+
+框架在编排过程中发射结构化事件；入口方订阅事件而不是解析终端输出。
+事件名、字段与顺序见 [docs/EVENTS.md](docs/EVENTS.md)。
 
 ### 预检约定
 

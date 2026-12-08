@@ -54,6 +54,8 @@ class DemoCase(BaseCase):
 3. 有专属参数时用 `params_schema` 声明，配置放 `cases.MY-001.params`；
    用例里从 `ctx.params` 取值。详见 [CONFIG_CONTRACT.md](CONFIG_CONTRACT.md)。
 4. 在 `run(ctx)` 里采集事实并逐条 `ctx.check()`；前置条件不满足就 `ctx.skip()`。
+   需要整批开跑前检查的环境（串口被占、设备不在线）用类级
+   `preflight(cfg)` 声明，返回问题列表；预检不过整批不跑、不算 FAIL。
 5. 需要设备时实现自己的 `Channel`（`open/send/recv/close`），通过
    `Runner(channel, cfg)` 注入；不需要设备的用例用默认 `NullChannel` 即可。
 6. 跑单测和 `--list`，确认用例被注册；`--plan` 会顺带校验参数配置。
@@ -80,6 +82,10 @@ python -m openfct.cli --cases-dir my_cases --plan         # 只看计划
 - Markdown 报告：`--report report.md`
 - SQLite 结果库：默认 `results.db`，`--db` 改路径，`--no-db` 关闭
   粒度为 run / case / check 三级，完整交互记录以 JSON 存在 case 行里
+
+做 GUI 或 CI 时不要解析上面的终端输出：订阅 `Session` 的结构化事件
+（`run_start / case_start / check / case_end / run_end`），字段契约见
+[EVENTS.md](EVENTS.md)。
 
 ## 常见坑
 

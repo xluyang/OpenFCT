@@ -140,6 +140,8 @@ class Runner:
                 "status": result.status.value,
                 "passed": result.passed,
                 "total": len(result.checks),
+                "duration": round(result.duration, 3),
+                "error": result.error,
             },
         )
         if self._emit_errors:

@@ -101,6 +101,17 @@ class BaseCase(ABC):
     human: bool = False
     needs_transport: bool = True
 
+    @staticmethod
+    def preflight(cfg: Mapping[str, Any] | None) -> list[str]:
+        """开跑前的环境预检（类级调用，不实例化用例）。
+
+        返回空列表表示就绪；返回字符串列表表示一条或多条“环境不成立”的
+        原因。预检失败属于环境问题（本次没测成），不计入 FAIL/ERROR 判定，
+        也不会让任何用例真正执行。需要检查串口占用、设备在线等条件的
+        用例覆写它；不需要的用例保持默认（空列表）。
+        """
+        return []
+
     def setup(self, ctx: CaseContext) -> None:
         """前置准备。条件不满足时调用 ctx.skip()。"""
 

@@ -68,6 +68,7 @@ python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
 | [docs/CONFIG_CONTRACT.md](docs/CONFIG_CONTRACT.md) | 配置三类归属、参数 schema 与校验 |
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 上手路径；如何写自己的第一条 case |
 | [docs/ADAPTER_GUIDE.md](docs/ADAPTER_GUIDE.md) | mock 流程与自定义 case / Channel 适配教程 |
+| [docs/EVENTS.md](docs/EVENTS.md) | 结构化事件契约：GUI / CI 接入面 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、数据流、为什么这样切 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 实现顺序与门槛 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 如何贡献 |

@@ -12,6 +12,7 @@
 - ✅ 用例注册表、`BaseCase`、`CaseContext`、`ctx.check()`
 - ✅ 执行器：选例、排序、批次编排、失败局部化、`stop_on_fail`
 - ✅ 判据引擎（schema 1）+ 配置预检 + 单测，经 `Session` 自动接入执行流程
+- ✅ `preflight` 环境预检 + 结构化事件契约（[EVENTS.md](EVENTS.md)）
 - ✅ 日志、报告、SQLite 结果落库（run / case / check 三级）
 - ✅ CLI：`--list / --plan / --case / --selftest / --report / --db`
 - ✅ `Session` 编排层：prepare/run 分离、同步事件、退出码分类（0/1/2）

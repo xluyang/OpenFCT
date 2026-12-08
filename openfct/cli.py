@@ -116,6 +116,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"[!] {message}")
     if opts.report_path is not None:
         print(f"报告: {opts.report_path}")
+    if result.environment_error:
+        return 2
+    if result.interrupted:
+        return 130
     return 0 if result.status is Status.PASS else 1
 
 

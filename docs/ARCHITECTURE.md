@@ -73,6 +73,11 @@
 用例 stdout 全量 → 运行报告 → GUI 实时/历史（可选）
 ```
 
+执行过程中框架发射结构化事件（`run_start / case_start / check / case_end /
+run_end`），GUI 与 CI 只订阅事件、不解析终端输出，字段契约见
+[EVENTS.md](EVENTS.md)。开跑前框架还会调用用例声明的 `preflight(cfg)`：
+环境不成立时整批不执行，和“测试失败”分开计。
+
 ## 当前架构的已知缺口
 
 诚实列出，避免"看起来很美"：

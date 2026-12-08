@@ -15,6 +15,23 @@ class C(BaseCase):
         ctx.recv(0.01)
 '''
 
+PREFLIGHT_CASE = '''from openfct import BaseCase, register
+@register("PRE-001", title="预检失败")
+class C(BaseCase):
+    @staticmethod
+    def preflight(cfg):
+        return ["设备未连接", "串口被占用"]
+    def run(self, ctx):
+        ctx.check("不会执行", True)
+'''
+
+INTERRUPT_CASE = '''from openfct import BaseCase, register
+@register("INT-001", title="中断用例")
+class C(BaseCase):
+    def run(self, ctx):
+        raise KeyboardInterrupt
+'''
+
 
 class RefusingOpenChannel(Channel):
     def open(self):
@@ -131,6 +148,57 @@ class TestSession(unittest.TestCase):
         result = session.run()
         self.assertEqual(result.status, Status.ERROR)
         self.assertIn("返回 False", result.error)
+
+    def test_preflight_failure_aborts_without_running(self):
+        self.root = Path(self.tmp.name)
+        (self.root / "pre.py").write_text(PREFLIGHT_CASE, encoding="utf-8")
+        reset_registry()
+        opts = SessionOptions(
+            case_dirs=[self.root],
+            case_tokens=["PRE-001"],
+            use_db=False,
+        )
+        session = Session(opts)
+        plan = session.prepare()
+        self.assertTrue(plan.ok)
+        result = session.run()
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertTrue(result.environment_error)
+        self.assertEqual(result.cases, [])
+        self.assertIn("设备未连接", result.error)
+
+    def test_run_events_carry_stable_payloads(self):
+        session = self._session()
+        seen: dict[str, list[dict]] = {}
+        for event in ("run_start", "case_start", "check", "case_end", "run_end"):
+            session.on(event, lambda _e, data, e=event: seen.setdefault(e, []).append(data))
+        session.prepare()
+        result = session.run()
+        self.assertEqual(result.status, Status.PASS)
+        start = seen["run_start"][0]
+        self.assertEqual(start["case_ids"], ["JUDGE-001"])
+        self.assertIn("count", start)
+        end = seen["run_end"][0]
+        for key in ("status", "count", "run_id", "duration", "error", "interrupted"):
+            self.assertIn(key, end)
+        case_end = seen["case_end"][0]
+        for key in ("case_id", "status", "passed", "total", "duration", "error"):
+            self.assertIn(key, case_end)
+
+    def test_keyboard_interrupt_marks_run_and_keeps_partial_results(self):
+        (self.root / "boom.py").write_text(INTERRUPT_CASE, encoding="utf-8")
+        reset_registry()
+        opts = SessionOptions(
+            case_dirs=[self.root],
+            case_tokens=["INT-001"],
+            use_db=False,
+        )
+        session = Session(opts)
+        self.assertTrue(session.prepare().ok)
+        result = session.run()
+        self.assertTrue(result.interrupted)
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("KeyboardInterrupt", result.error)
 
 
 if __name__ == "__main__":

@@ -57,6 +57,8 @@ class RunResult:
     duration: float = 0.0
     run_id: int | None = None
     error: str = ""
+    environment_error: bool = False
+    interrupted: bool = False
 
     @property
     def passed(self) -> int:
@@ -158,6 +160,21 @@ class Session:
     def _judge(self, ctx: CaseContext) -> None:
         apply_criteria(ctx, ctx.case.id, _transcript_text(ctx))
 
+    @staticmethod
+    def _preflight_problems(cls: type[BaseCase], cfg: Mapping[str, Any]) -> list[str]:
+        """调用用例声明的 preflight(cfg)，把 None/str/list 统一成问题列表。"""
+        fn = getattr(cls, "preflight", None)
+        if fn is None:
+            return []
+        raw = fn(cfg)
+        if raw is None:
+            return []
+        if isinstance(raw, str):
+            return [raw] if raw.strip() else []
+        if isinstance(raw, (list, tuple)):
+            return [str(item).strip() for item in raw if str(item).strip()]
+        return [str(raw)]
+
     def run(self) -> RunResult:
         plan = self.plan or self.prepare()
         if not plan.ok:
@@ -170,6 +187,45 @@ class Session:
         run_id: int | None = None
         results: list[CaseResult] = []
         error = ""
+        interrupted = False
+
+        self.emit(
+            "run_start",
+            {
+                "case_ids": [cls.id for cls in plan.cases],
+                "count": len(plan.cases),
+                "stop_on_fail": bool(self.opts.stop_on_fail),
+            },
+        )
+
+        # 环境预检：任何一条不成立都整批不跑，属于“这次没测成”。
+        problems: list[str] = []
+        for cls in plan.cases:
+            try:
+                items = self._preflight_problems(cls, self.cfg)
+            except Exception as exc:
+                problems.append(f"{cls.id} 预检异常: {type(exc).__name__}: {exc}")
+                continue
+            problems.extend(f"{cls.id}: {item}" for item in items)
+        if problems:
+            self.emit(
+                "run_end",
+                {
+                    "status": Status.ERROR.value,
+                    "count": 0,
+                    "run_id": None,
+                    "duration": 0.0,
+                    "error": "; ".join(problems),
+                    "aborted": "preflight",
+                },
+            )
+            self.result = RunResult(
+                status=Status.ERROR,
+                duration=time.monotonic() - started,
+                error="; ".join(problems),
+                environment_error=True,
+            )
+            return self.result
 
         try:
             if self.opts.use_db:
@@ -189,11 +245,14 @@ class Session:
             if run_id is not None:
                 for seq, result in enumerate(results):
                     add_case(run_id, result, seq, self.opts.db_path)
+        except KeyboardInterrupt:
+            interrupted = True
+            error = "中断: KeyboardInterrupt（已跑完的用例照常汇总）"
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
         finally:
             duration = time.monotonic() - started
-            status = Status.ERROR if error else aggregate_status(results)
+            status = Status.ERROR if (error or interrupted) else aggregate_status(results)
             if run_id is not None:
                 try:
                     finish_run(run_id, status.value, duration, self.opts.db_path)
@@ -216,8 +275,19 @@ class Session:
             duration=duration,
             run_id=run_id,
             error=error,
+            interrupted=interrupted,
         )
-        self.emit("run_end", {"status": status.value, "count": len(results)})
+        self.emit(
+            "run_end",
+            {
+                "status": status.value,
+                "count": len(results),
+                "run_id": run_id,
+                "duration": round(duration, 3),
+                "error": error,
+                "interrupted": interrupted,
+            },
+        )
         return self.result
 
     # -- 报告 ---------------------------------------------------------------
