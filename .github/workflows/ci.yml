@@ -29,6 +29,8 @@ jobs:
         run: python -m openfct.cli --selftest
       - name: Offline demo
         run: python -m openfct.cli --cases-dir examples/cases --all --config examples/config.json --no-db --mock PONG --mock "MEASURE {\"schema\":1,\"case\":\"DEMO-003\",\"metrics\":{\"value\":42}}"
+      - name: Hardware-free FCT mock suite
+        run: python -m examples.mock_suite.run --batch
       - name: Board harness demo (POSIX)
         if: runner.os == 'Linux'
         run: |

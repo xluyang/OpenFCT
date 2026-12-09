@@ -16,7 +16,7 @@
 - ✅ 日志、报告、SQLite 结果落库（run / case / check 三级）
 - ✅ CLI：`--list / --plan / --case / --selftest / --report / --db / --junit / --tap / --batch / --parallel`
 - ✅ `Session` 编排层：prepare/run 分离、同步事件、退出码分类（0/1/2）
-- ✅ 119 项单测 + 13 项框架自检，全部离线通过
+- ✅ 122 项单测 + 13 项框架自检，全部离线通过
 
 ## 阶段 2：参考适配示例（不绑定具体硬件）
 

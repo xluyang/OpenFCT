@@ -1,0 +1,39 @@
+{
+  "steps": [
+    {
+      "label": "Power and clock",
+      "case_dirs": ["cases"],
+      "cases": ["MOCK-PWR-001", "MOCK-RTC-001"],
+      "config": "config.json",
+      "use_db": false
+    },
+    {
+      "label": "Buses and storage",
+      "case_dirs": ["cases"],
+      "cases": ["MOCK-SPI-001", "MOCK-SPI-002", "MOCK-CAN-001", "MOCK-CAN-002", "MOCK-UART-001", "MOCK-I2C-001"],
+      "config": "config.json",
+      "use_db": false
+    },
+    {
+      "label": "Wireless and sensors",
+      "case_dirs": ["cases"],
+      "cases": ["MOCK-WIFI-001", "MOCK-BLE-001", "MOCK-IMU-001", "MOCK-IMU-002", "MOCK-THERMAL-001"],
+      "config": "config.json",
+      "use_db": false
+    },
+    {
+      "label": "I/O and multimedia",
+      "case_dirs": ["cases"],
+      "cases": ["MOCK-DIO-001", "MOCK-LED-001", "MOCK-SIGNAL-001", "MOCK-AUDIO-001"],
+      "config": "config.json",
+      "use_db": false
+    },
+    {
+      "label": "Network and host interfaces",
+      "case_dirs": ["cases"],
+      "cases": ["MOCK-ETH-001", "MOCK-USB-001"],
+      "config": "config.json",
+      "use_db": false
+    }
+  ]
+}

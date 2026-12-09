@@ -15,12 +15,14 @@ python -m unittest discover -s tests
 python -m openfct.cli --selftest
 python -m openfct.cli --cases-dir examples/cases --list
 python -m openfct.cli --cases-dir examples/cases --plan
+python -m examples.mock_suite.run --batch
 ```
 
-四步分别验证：单测、框架链路、用例注册、批次编排。全部通过再接设备。
+以上分别验证：单测、框架链路、用例注册、计划和 19 条通用 FCT mock 用例。
+全部通过再接设备。
 
 更多覆盖通道收发、MEASURE 判据、失败路径和自定义 Channel 注入的可运行示例，
-见 [适配教程](ADAPTER_GUIDE.md)。
+见 [适配教程](ADAPTER_GUIDE.md) 和 [通用 mock 用例集](../examples/mock_suite/README.md)。
 
 ## 2. 看懂一条用例
 

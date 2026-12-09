@@ -1,0 +1,41 @@
+{
+  "run": {
+    "enabled_cases": [],
+    "disabled_cases": []
+  },
+  "criteria": {
+    "cases": {
+      "MOCK-PWR-001": [
+        {"metric": "vcore", "op": ">=", "value": 1.14, "title": "Core rail low limit"},
+        {"metric": "vcore", "op": "<=", "value": 1.26, "title": "Core rail high limit"},
+        {"metric": "vdd", "op": ">=", "value": 3.135, "title": "IO rail low limit"},
+        {"metric": "vdd", "op": "<=", "value": 3.465, "title": "IO rail high limit"},
+        {"metric": "current_ma", "op": "<=", "value": 250, "title": "Current budget"},
+        {"metric": "temperature_c", "op": "<", "value": 70, "title": "Power temperature"}
+      ],
+      "MOCK-WIFI-001": [
+        {"metric": "ap_count", "op": ">=", "value": 1, "title": "At least one AP visible"},
+        {"metric": "rssi_dbm", "op": ">=", "value": -70, "title": "Wi-Fi signal"}
+      ],
+      "MOCK-BLE-001": [
+        {"metric": "hci_up", "op": "true", "title": "Bluetooth controller ready"},
+        {"metric": "found", "op": ">=", "value": 1, "title": "At least one BLE peer"},
+        {"metric": "rssi_dbm", "op": ">=", "value": -75, "title": "BLE signal"}
+      ],
+      "MOCK-IMU-001": [
+        {"metric": "sample_count", "op": ">=", "value": 8, "title": "Accelerometer samples"},
+        {"metric": "max_abs_accel_g", "op": "<=", "value": 1.2, "title": "Acceleration range"},
+        {"metric": "gravity_error_g", "op": "<=", "value": 0.1, "title": "Gravity vector error"}
+      ],
+      "MOCK-IMU-002": [
+        {"metric": "sample_count", "op": ">=", "value": 8, "title": "Gyroscope samples"},
+        {"metric": "max_abs_gyro_dps", "op": "<=", "value": 0.5, "title": "Gyroscope noise"},
+        {"metric": "bias_error_dps", "op": "<=", "value": 0.1, "title": "Gyroscope bias"}
+      ],
+      "MOCK-THERMAL-001": [
+        {"metric": "temperature_c", "op": "<", "value": 65, "title": "Board temperature"},
+        {"metric": "fan_rpm", "op": ">=", "value": 1500, "title": "Fan speed"}
+      ]
+    }
+  }
+}

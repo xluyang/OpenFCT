@@ -115,7 +115,7 @@ python -m openfct.cli --cases-dir my_cases --case MY-001 \
 ```python
 from openfct import SshChannel, Session, SessionOptions
 
-channel = SshChannel("10.0.0.2", user="root", password="...")
+channel = SshChannel("192.0.2.10", user="root", password="example-only")
 session = Session(SessionOptions(...), channel=channel)
 ```
 

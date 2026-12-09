@@ -111,7 +111,7 @@ class SshChannelTest(unittest.TestCase):
         FakeChannel.executed = []
 
     def make(self, response: bytes = b"") -> SshChannel:
-        return SshChannel("10.0.0.2", user="root", password="secret")
+        return SshChannel("192.0.2.10", user="root", password="example-only")
 
     def test_open_requires_paramiko(self):
         with patch.dict("sys.modules", {"paramiko": None}):
@@ -128,9 +128,9 @@ class SshChannelTest(unittest.TestCase):
 
     def test_unknown_host_key_requires_explicit_opt_in(self):
         channel = SshChannel(
-            "10.0.0.2",
+            "192.0.2.10",
             user="root",
-            password="secret",
+            password="example-only",
             allow_unknown_host_key=True,
         )
         fake = fake_paramiko(b"")
@@ -201,7 +201,11 @@ class SessionThroughSshTest(unittest.TestCase):
                 config_path=cfg,
                 use_db=False,
             )
-            channel = SshChannel("10.0.0.2", user="root", password="secret")
+            channel = SshChannel(
+                "192.0.2.10",
+                user="root",
+                password="example-only",
+            )
             session = Session(opts, channel=channel)
             with patch.dict(
                 "sys.modules",

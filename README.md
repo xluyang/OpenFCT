@@ -255,7 +255,7 @@ flowchart LR
 ## 🧪 测试
 
 ```bash
-python -m unittest discover -s tests   # 121 项单测，离线通过
+python -m unittest discover -s tests   # 122 项单测，离线通过
 python -m openfct.cli --selftest       # 13 项框架自检，不碰硬件
 python -m ruff check openfct tests     # 代码风格
 python -m mypy openfct                 # 类型检查
@@ -293,7 +293,7 @@ openfct/
 │   ├── run_with_custom_channel.py  # Channel 注入示例
 │   └── target_scripts/       # 板端 harness.sh + 参考 run.sh
 ├── docs/                     # 契约与使用文档
-├── tests/                    # 121 项单测
+├── tests/                    # 122 项单测
 ├── CONTRACT.md               # 三条对外契约（正式定义）
 └── pyproject.toml            # 打包与工具配置
 ```
