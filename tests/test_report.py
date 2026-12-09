@@ -21,12 +21,27 @@ class TestReport(unittest.TestCase):
             aggregate_status([result(Status.FAIL), result(Status.ERROR)]), Status.ERROR
         )
         self.assertEqual(aggregate_status([result(Status.SKIP)]), Status.SKIP)
+        self.assertEqual(
+            aggregate_status([result(Status.PASS), result(Status.SKIP)]),
+            Status.SKIP,
+        )
 
     def test_render(self):
         items = [result(Status.FAIL)]
         self.assertIn("DEMO-001", render_text(items))
         self.assertIn("FAIL", render_markdown(items))
         self.assertIn("| CASE ID |", render_markdown(items))
+
+    def test_failed_checks_are_in_markdown(self):
+        item = CaseResult(
+            "HW-001",
+            "硬件项",
+            Status.FAIL,
+            checks=[Check("电压", False, "实测 4.2V")],
+        )
+        text = render_markdown([item])
+        self.assertIn("电压", text)
+        self.assertIn("实测 4.2V", text)
 
     def test_save(self):
         with tempfile.TemporaryDirectory() as tmp:

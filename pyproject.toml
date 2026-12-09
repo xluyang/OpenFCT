@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openfct"
-version = "0.1.0"
+version = "0.2.0b1"
 description = "An opinionated, hardware-agnostic framework for organizing hardware tests"
 readme = "README.md"
 requires-python = ">=3.11"

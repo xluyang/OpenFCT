@@ -36,14 +36,23 @@ python -m openfct.cli --batch batch.json --no-pause
 步骤字段：`label`、`case_dirs`、`cases`（id/标签/前缀）、`all`、
 `include_human`、`include_disabled`、`stop_on_fail`、`pause`、
 `config`、`db`、`report`、`junit`、`tap`、`mock`、`use_db`、
-`validate_config`。缺省时沿用 Session 的默认行为。
+`validate_config`。`case_dirs`、`config`、`db` 和 `use_db` 缺省时沿用
+CLI 或程序调用传入的默认值。
+
+配置被 `run.enabled_cases` / `run.disabled_cases` 完全排除的步骤会标记为
+`excluded`：不执行、不写步骤报告，也不参与整批状态聚合。`plan_batch()`
+可以离线生成每一步的真实 Case 和配置过滤结果。
 
 程序化使用：
 
 ```python
-from openfct import load_batch, run_batch
+from pathlib import Path
+
+from openfct import load_batch, plan_batch, run_batch
 
 steps = load_batch("batch.json")
+for step, plan in plan_batch(steps, case_dirs=[Path("cases")]):
+    print(step.label, [cls.id for cls in plan.cases], plan.skipped)
 result = run_batch(steps, no_pause=True)
 print(result.status.value)
 ```

@@ -120,7 +120,8 @@ session = Session(SessionOptions(...), channel=channel)
 ```
 
 它按行执行 `send()` 里的命令、`recv()` 取回全部输出，`recv_until()` 同样可用。
-为便于接入，默认接受未知主机密钥；生产环境请改用自己的 host key 策略。
+默认加载系统 known_hosts 并拒绝未知主机密钥。受控实验环境可以显式设置
+`allow_unknown_host_key=True`，生产环境应使用固定的 known_hosts 或主机指纹。
 
 串口用 `SerialChannel`（可选依赖 pyserial），后台线程收字节、按流语义读写：
 

@@ -60,6 +60,14 @@ class FakeClient:
         self.closed = False
         self.transport = FakeTransport()
         self.connect_kwargs = {}
+        self.system_host_keys_loaded = False
+        self.host_keys_files: list[str] = []
+
+    def load_system_host_keys(self):
+        self.system_host_keys_loaded = True
+
+    def load_host_keys(self, path):
+        self.host_keys_files.append(path)
 
     def set_missing_host_key_policy(self, policy):
         self.policy = policy
@@ -75,6 +83,12 @@ class FakeClient:
 
 
 def fake_paramiko(response: bytes) -> SimpleNamespace:
+    class AutoAddPolicy:
+        pass
+
+    class RejectPolicy:
+        pass
+
     class Client(FakeClient):
         def get_transport(self):
             transport = super().get_transport()
@@ -85,7 +99,11 @@ def fake_paramiko(response: bytes) -> SimpleNamespace:
             transport.open_session = open_session
             return transport
 
-    return SimpleNamespace(SSHClient=Client, AutoAddPolicy=object)
+    return SimpleNamespace(
+        SSHClient=Client,
+        AutoAddPolicy=AutoAddPolicy,
+        RejectPolicy=RejectPolicy,
+    )
 
 
 class SshChannelTest(unittest.TestCase):
@@ -100,6 +118,25 @@ class SshChannelTest(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 self.make().open()
         self.assertIn("paramiko", str(ctx.exception))
+
+    def test_unknown_host_key_is_rejected_by_default(self):
+        channel = self.make()
+        fake = fake_paramiko(b"")
+        with patch.dict("sys.modules", {"paramiko": fake}):
+            channel.open()
+        self.assertIsInstance(channel._client.policy, fake.RejectPolicy)
+
+    def test_unknown_host_key_requires_explicit_opt_in(self):
+        channel = SshChannel(
+            "10.0.0.2",
+            user="root",
+            password="secret",
+            allow_unknown_host_key=True,
+        )
+        fake = fake_paramiko(b"")
+        with patch.dict("sys.modules", {"paramiko": fake}):
+            channel.open()
+        self.assertIsInstance(channel._client.policy, fake.AutoAddPolicy)
 
     def test_send_executes_lines_and_recv_returns_output(self):
         channel = self.make()

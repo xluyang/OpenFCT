@@ -183,6 +183,11 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(overlaps, [])
         self.assertEqual(len(opens), 4)
 
+    def test_parallel_rejects_refused_open(self):
+        results = Runner().run_parallel([PassCase], RefusingOpenChannel)
+        self.assertEqual(results[0].status, Status.ERROR)
+        self.assertIn("返回 False", results[0].error)
+
 
 if __name__ == "__main__":
     unittest.main()

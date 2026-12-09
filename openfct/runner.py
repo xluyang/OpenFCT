@@ -8,7 +8,7 @@ import traceback
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from .case import CaseContext, Emitter
+from .case import CaseContext, ContextFactory, Emitter
 from .channel import Channel, NullChannel
 from .models import CaseResult, SkipCase, Status
 from .schema import validate_case_config
@@ -25,20 +25,29 @@ class Runner:
         validate_config: bool = True,
         judge: Callable[[CaseContext], None] | None = None,
         emit: Emitter | None = None,
+        context_factory: ContextFactory | None = None,
     ) -> None:
         self.channel = channel if channel is not None else NullChannel()
         self.cfg = dict(cfg or {})
         self.stop_on_fail = bool(stop_on_fail)
         self.verbose = bool(verbose)
         self.validate_config = bool(validate_config)
+        self.context_factory: ContextFactory = (
+            context_factory if context_factory is not None else CaseContext
+        )
         self.judge = judge
         self.emit = emit or (lambda _event, _data: None)
         self.on_result: Callable[[CaseResult], None] | None = None
         self.results: list[CaseResult] = []
         self._emit_errors: list[str] = []
 
-    def run(self, cases: Iterable[type]) -> list[CaseResult]:
+    def run(
+        self,
+        cases: Iterable[type],
+        preflight_skips: Mapping[str, str] | None = None,
+    ) -> list[CaseResult]:
         cases = list(cases)
+        preflight_skips = preflight_skips or {}
         self.results = []
         needs_channel = any(
             bool(getattr(cls, "needs_transport", True)) for cls in cases
@@ -53,7 +62,10 @@ class Runner:
                 if ok is False:
                     raise RuntimeError("通道打开失败: open() 返回 False")
             for cls in cases:
-                result = self.run_one(cls)
+                result = self.run_one(
+                    cls,
+                    preflight_skip=preflight_skips.get(getattr(cls, "id", "")),
+                )
                 self.results.append(result)
                 try:
                     if self.on_result is not None:
@@ -82,6 +94,7 @@ class Runner:
         cases: Iterable[type],
         channel_factory: Callable[[], Channel],
         stop_on_fail: bool = False,
+        preflight_skips: Mapping[str, str] | None = None,
     ) -> list[CaseResult]:
         """并行执行一批用例。
 
@@ -90,6 +103,7 @@ class Runner:
         用例不产生结果。
         """
         items = list(cases)
+        preflight_skips = preflight_skips or {}
         locks: dict[str, threading.Lock] = {}
         for cls in items:
             for name in getattr(cls, "locks", ()) or ():
@@ -108,7 +122,9 @@ class Runner:
                     acquired.append(lock)
                 channel = channel_factory()
                 try:
-                    channel.open()
+                    ok = channel.open()
+                    if ok is False:
+                        raise RuntimeError("通道打开失败: open() 返回 False")
                     sub = Runner(
                         channel,
                         self.cfg,
@@ -117,8 +133,12 @@ class Runner:
                         validate_config=self.validate_config,
                         judge=self.judge,
                         emit=self.emit,
+                        context_factory=self.context_factory,
                     )
-                    slots[index] = sub.run_one(cls)
+                    slots[index] = sub.run_one(
+                        cls,
+                        preflight_skip=preflight_skips.get(getattr(cls, "id", "")),
+                    )
                 finally:
                     channel.close()
             except Exception as exc:
@@ -148,7 +168,7 @@ class Runner:
             thread.join()
         return [result for result in slots if result is not None]
 
-    def run_one(self, cls: type) -> CaseResult:
+    def run_one(self, cls: type, *, preflight_skip: str | None = None) -> CaseResult:
         started = time.monotonic()
         self._emit_errors = []
         case_id = getattr(cls, "id", cls.__name__)
@@ -160,13 +180,17 @@ class Runner:
 
         self._emit("case_start", {"case_id": case_id, "title": title})
         try:
-            if self.validate_config:
+            if preflight_skip:
+                status, error = Status.SKIP, preflight_skip
+            elif self.validate_config:
                 errors = validate_case_config(self.cfg, cls)
                 if errors:
                     status, error = Status.ERROR, "配置校验失败: " + "; ".join(errors)
-            if status is not Status.ERROR:
+            if status is Status.PASS:
                 case = cls()
-                ctx = CaseContext(self.channel, self.cfg, case, emit=self._emit)
+                ctx = self.context_factory(
+                    self.channel, self.cfg, case, emit=self._emit
+                )
                 case.setup(ctx)
                 case.run(ctx)
                 if self.judge is not None:

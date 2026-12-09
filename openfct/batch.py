@@ -25,9 +25,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .case import ContextFactory
 from .channel import Channel
 from .models import Status
-from .session import RunResult, Session, SessionOptions
+from .session import Plan, RunResult, Session, SessionOptions
 
 
 def _clean_label(label: str) -> str:
@@ -46,7 +47,7 @@ class BatchStep:
     stop_on_fail: bool = False
     pause: bool = False
     validate_config: bool = True
-    use_db: bool = True
+    use_db: bool | None = None
     config_path: Path | None = None
     db_path: Path | None = None
     report_path: Path | None = None
@@ -60,6 +61,7 @@ class StepOutcome:
     step: BatchStep
     result: RunResult | None = None
     error: str = ""
+    excluded: bool = False
 
     @property
     def ok(self) -> bool:
@@ -72,14 +74,16 @@ class BatchResult:
 
     @property
     def status(self) -> Status:
-        statuses = [s.result.status for s in self.steps if s.result is not None]
+        statuses = [
+            s.result.status
+            for s in self.steps
+            if s.result is not None and not s.excluded
+        ]
         if any(s.error for s in self.steps) or Status.ERROR in statuses:
             return Status.ERROR
-        if not statuses or any(item is Status.FAIL for item in statuses):
-            if any(item is Status.FAIL for item in statuses):
-                return Status.FAIL
-            return Status.SKIP
-        if all(item is Status.SKIP for item in statuses):
+        if Status.FAIL in statuses:
+            return Status.FAIL
+        if not statuses or Status.SKIP in statuses:
             return Status.SKIP
         return Status.PASS
 
@@ -123,7 +127,11 @@ def load_batch(path: str | Path) -> list[BatchStep]:
                 stop_on_fail=bool(item.get("stop_on_fail", False)),
                 pause=bool(item.get("pause", False)),
                 validate_config=bool(item.get("validate_config", True)),
-                use_db=bool(item.get("use_db", True)),
+                use_db=(
+                    bool(item["use_db"])
+                    if "use_db" in item
+                    else None
+                ),
                 config_path=_resolve(item.get("config")),
                 db_path=_resolve(item.get("db")),
                 report_path=_resolve(item.get("report")),
@@ -146,6 +154,60 @@ def _pause(step: BatchStep, no_pause: bool) -> None:
         pass
 
 
+def _step_options(
+    step: BatchStep,
+    *,
+    default_case_dirs: list[Path],
+    config_path: Path | None,
+    db_path: Path | None,
+    use_db: bool,
+    preflight_abort: bool,
+    context_factory: ContextFactory | None,
+) -> SessionOptions:
+    return SessionOptions(
+        case_dirs=list(step.case_dirs or default_case_dirs),
+        case_tokens=list(step.case_tokens),
+        select_all=step.select_all,
+        include_human=step.include_human,
+        include_disabled=step.include_disabled,
+        stop_on_fail=step.stop_on_fail,
+        validate_config=step.validate_config,
+        use_db=use_db if step.use_db is None else step.use_db,
+        preflight_abort=preflight_abort,
+        config_path=step.config_path or config_path,
+        db_path=step.db_path or db_path,
+        report_path=step.report_path,
+        mock_responses=list(step.mock_responses),
+        context_factory=context_factory,
+    )
+
+
+def plan_batch(
+    steps: Iterable[BatchStep],
+    *,
+    registry=None,
+    case_dirs: Iterable[str | Path] | None = None,
+    config_path: Path | None = None,
+    preflight_abort: bool = True,
+    context_factory: ContextFactory | None = None,
+) -> list[tuple[BatchStep, Plan]]:
+    """离线准备每个步骤，返回真实选例和配置过滤后的计划。"""
+    default_dirs = [Path(path) for path in (case_dirs or [])]
+    previews: list[tuple[BatchStep, Plan]] = []
+    for step in steps:
+        options = _step_options(
+            step,
+            default_case_dirs=default_dirs,
+            config_path=config_path,
+            db_path=None,
+            use_db=False,
+            preflight_abort=preflight_abort,
+            context_factory=context_factory,
+        )
+        previews.append((step, Session(options, registry=registry).prepare()))
+    return previews
+
+
 def run_batch(
     steps: Iterable[BatchStep],
     *,
@@ -153,26 +215,32 @@ def run_batch(
     registry=None,
     no_pause: bool = False,
     print_progress: bool = True,
+    case_dirs: Iterable[str | Path] | None = None,
+    config_path: Path | None = None,
+    db_path: Path | None = None,
+    use_db: bool = True,
+    preflight_abort: bool = True,
+    context_factory: ContextFactory | None = None,
 ) -> BatchResult:
-    """顺序执行各步骤，返回汇总结果。步骤之间相互独立、失败不中断。"""
+    """顺序执行各步骤，返回汇总结果。步骤之间相互独立、失败不中断。
+
+    ``case_dirs`` / ``config_path`` / ``db_path`` 是步骤未单独指定时的默认值。
+    用例过滤只由 Session 基于真实 Case 类执行，批次层不再猜测 token 语义。
+    """
     outcome = BatchResult()
+    default_dirs = [Path(path) for path in (case_dirs or [])]
     for index, step in enumerate(steps, 1):
         if print_progress:
             print(f"\n[{index}] {step.label}")
         _pause(step, no_pause)
-        options = SessionOptions(
-            case_dirs=list(step.case_dirs),
-            case_tokens=list(step.case_tokens),
-            select_all=step.select_all,
-            include_human=step.include_human,
-            include_disabled=step.include_disabled,
-            stop_on_fail=step.stop_on_fail,
-            validate_config=step.validate_config,
-            use_db=step.use_db,
-            config_path=step.config_path,
-            db_path=step.db_path,
-            report_path=step.report_path,
-            mock_responses=list(step.mock_responses),
+        options = _step_options(
+            step,
+            default_case_dirs=default_dirs,
+            config_path=config_path,
+            db_path=db_path,
+            use_db=use_db,
+            preflight_abort=preflight_abort,
+            context_factory=context_factory,
         )
         # 报告的路径在 Session 内使用，JUnit/TAP 由批处理在步骤结束后统一写。
         channel = channel_factory() if channel_factory is not None else None
@@ -183,6 +251,15 @@ def run_batch(
             if print_progress:
                 for message in plan.errors:
                     print(f"  [!] {message}")
+            continue
+        if not plan.cases and plan.skipped:
+            skipped_result = RunResult(
+                status=Status.SKIP,
+                error="配置禁用: " + ", ".join(plan.skipped),
+            )
+            outcome.steps.append(StepOutcome(step, result=skipped_result, excluded=True))
+            if print_progress:
+                print(f"  [config-skip] {', '.join(plan.skipped)}")
             continue
         result = session.run()
         if print_progress:
@@ -207,12 +284,24 @@ def run_batch_file(
     channel_factory: Callable[[], Channel] | None = None,
     registry=None,
     no_pause: bool = False,
+    case_dirs: Iterable[str | Path] | None = None,
+    config_path: Path | None = None,
+    db_path: Path | None = None,
+    use_db: bool = True,
+    preflight_abort: bool = True,
+    context_factory: ContextFactory | None = None,
 ) -> BatchResult:
     return run_batch(
         load_batch(path),
         channel_factory=channel_factory,
         registry=registry,
         no_pause=no_pause,
+        case_dirs=case_dirs,
+        config_path=config_path,
+        db_path=db_path,
+        use_db=use_db,
+        preflight_abort=preflight_abort,
+        context_factory=context_factory,
     )
 
 
@@ -221,6 +310,7 @@ __all__ = [
     "BatchStep",
     "StepOutcome",
     "load_batch",
+    "plan_batch",
     "run_batch",
     "run_batch_file",
 ]

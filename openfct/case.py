@@ -12,6 +12,11 @@ from .schema import resolve_params
 
 Emitter = Callable[[str, dict[str, Any]], None]
 
+# 用例上下文的构造入口。项目要扩展 ctx 语义时（例如兼容旧用例的
+# ctx.cmd()），把这个工厂传给 SessionOptions.context_factory 即可，
+# 不需要改写 case / runner 模块里的全局绑定。
+ContextFactory = Callable[..., "CaseContext"]
+
 
 class CaseContext:
     """用例在运行时能拿到的一切：通道、配置、判定、记录。"""
@@ -126,4 +131,4 @@ class BaseCase(ABC):
         return None
 
 
-__all__ = ["BaseCase", "CaseContext"]
+__all__ = ["BaseCase", "CaseContext", "ContextFactory"]

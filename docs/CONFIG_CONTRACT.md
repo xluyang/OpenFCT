@@ -74,7 +74,7 @@ class LegacyCase(BaseCase):
 
 ## 校验时机
 
-- `python -m openfct.cli --plan`：批量校验被计划的 case，错误与资源锁冲突一起打印，退出码 1。
+- `python -m openfct.cli --plan`：批量校验被计划的 case，错误与资源锁冲突一起打印，退出码 2。
   同时预检 `criteria.cases` 的判据结构（`metric`、`op`、`value`），未知运算符、缺字段、
   布尔判据类型问题都会在开跑前报出。
 - 实际运行前：CLI 再校验一次，有错误直接返回 2，不启动任何用例。
@@ -95,6 +95,27 @@ class LegacyCase(BaseCase):
 1. 先把现有 case 的专属参数用 `config_section` 接入校验器，不改配置、不改行为。
 2. 确认无误后，再逐条把参数搬进 `cases.<ID>.params`，删掉 `config_section`。
 3. 判据继续放 `criteria.cases`，不要搬进 params。
+
+## 运行级过滤
+
+`run.enabled_cases` 是白名单，`run.disabled_cases` 是黑名单；留空表示不过滤。
+规则语法与 `--case` 一致，支持 CASE ID、标签和 ID 前缀。每条规则必须至少
+匹配一个已注册用例，否则 `Session.prepare()` 会在计划阶段报告配置错误。
+
+配置完全排除的结果会记录在 `Plan.skipped`，不会混入测试 FAIL。是否把
+“请求的用例全部被禁用”视为 CLI 错误，由入口层决定；OpenFCT CLI 返回 2。
+
+## 预检范围
+
+`SessionOptions.preflight_abort` 控制 `BaseCase.preflight()` 失败时的影响范围：
+
+- `True`（默认）：任一预检失败时整批不执行。
+- `False`：只把受影响的用例记为 SKIP，其他独立资源上的用例继续执行。
+
+## 批次默认值
+
+`run_batch()` / `run_batch_file()` 接受 `case_dirs`、`config_path`、
+`db_path`、`use_db` 和 `preflight_abort` 作为步骤默认值。单步显式字段优先。
 
 ## 明确不做的事
 

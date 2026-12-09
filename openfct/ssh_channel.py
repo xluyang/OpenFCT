@@ -10,8 +10,8 @@
 框架在四动作之上提供的 recv_until() 同样可用：按行读取时用它，
 不要假设一次 recv() 就是完整一行。
 
-安全提示：为便于接入，默认接受未知主机密钥（paramiko.AutoAddPolicy）。
-生产环境应改用 known_hosts / 固定 host key 策略。paramiko 是可选依赖，
+默认校验 known_hosts，拒绝未知主机密钥。只有显式设置
+``allow_unknown_host_key=True`` 才使用 paramiko.AutoAddPolicy。paramiko 是可选依赖，
 使用本适配器时自行安装：pip install paramiko。
 """
 
@@ -37,6 +37,8 @@ class SshChannel(Channel):
         command_timeout: float = 60.0,
         look_for_keys: bool = True,
         allow_agent: bool = True,
+        known_hosts: str | None = None,
+        allow_unknown_host_key: bool = False,
     ) -> None:
         self.host = host
         self.port = port
@@ -47,6 +49,8 @@ class SshChannel(Channel):
         self.command_timeout = command_timeout
         self.look_for_keys = look_for_keys
         self.allow_agent = allow_agent
+        self.known_hosts = known_hosts
+        self.allow_unknown_host_key = allow_unknown_host_key
         self._client: Any = None
         self._pending = ""
         self._out = bytearray()
@@ -58,7 +62,15 @@ class SshChannel(Channel):
         if self._client is not None:
             return
         client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        client.load_system_host_keys()
+        if self.known_hosts:
+            client.load_host_keys(self.known_hosts)
+        policy = (
+            paramiko.AutoAddPolicy()
+            if self.allow_unknown_host_key
+            else paramiko.RejectPolicy()
+        )
+        client.set_missing_host_key_policy(policy)
         client.connect(
             hostname=self.host,
             port=self.port,

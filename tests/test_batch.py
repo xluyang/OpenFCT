@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from openfct import Status, load_batch, run_batch
+from openfct import Status, load_batch, plan_batch, run_batch
 from openfct.registry import reset_registry
 
 
@@ -23,6 +23,13 @@ class BatchTest(unittest.TestCase):
             "@register('FAIL-001', tags=('bad',))\n"
             "class C(BaseCase):\n"
             "    def run(self, ctx): ctx.check('ng', False, '原因')\n",
+            encoding="utf-8",
+        )
+        (self.root / "pass_two.py").write_text(
+            "from openfct import BaseCase, register\n"
+            "@register('PASS-002')\n"
+            "class C(BaseCase):\n"
+            "    def run(self, ctx): ctx.check('ok', True)\n",
             encoding="utf-8",
         )
 
@@ -69,6 +76,59 @@ class BatchTest(unittest.TestCase):
         self.assertTrue((self.root / "reports" / "ok.md").is_file())
         self.assertTrue((self.root / "ok.xml").is_file())
         self.assertTrue((self.root / "ok.tap").is_file())
+
+    def test_default_case_dir_and_config_reach_session(self):
+        batch = self.root / "defaults.json"
+        batch.write_text(
+            '{"steps":[{"label":"默认值","cases":["OK-001"],"use_db":false}]}',
+            encoding="utf-8",
+        )
+        cfg = self.root / "config.json"
+        cfg.write_text('{"run":{"disabled_cases":[]}}', encoding="utf-8")
+        result = run_batch(
+            load_batch(batch),
+            case_dirs=[self.root],
+            config_path=cfg,
+            no_pause=True,
+            print_progress=False,
+        )
+        self.assertEqual(result.steps[0].result.status, Status.PASS)
+
+    def test_config_excluded_step_does_not_poison_batch(self):
+        batch = self.root / "excluded.json"
+        batch.write_text(
+            '{"steps":['
+            '{"label":"配置排除","cases":["OK-001"],'
+            '"report":"reports/excluded.md","use_db":false},'
+            '{"label":"继续执行","cases":["PASS-002"],"use_db":false}'
+            "]}",
+            encoding="utf-8",
+        )
+        cfg = self.root / "disabled.json"
+        cfg.write_text(
+            '{"run":{"disabled_cases":["OK-001"]}}',
+            encoding="utf-8",
+        )
+        steps = load_batch(batch)
+        previews = plan_batch(
+            steps,
+            case_dirs=[self.root],
+            config_path=cfg,
+        )
+        self.assertEqual(previews[0][1].skipped, ["OK-001"])
+        self.assertEqual(previews[1][1].skipped, [])
+
+        result = run_batch(
+            steps,
+            case_dirs=[self.root],
+            config_path=cfg,
+            no_pause=True,
+            print_progress=False,
+        )
+        self.assertTrue(result.steps[0].excluded)
+        self.assertEqual(result.steps[1].result.status, Status.PASS)
+        self.assertEqual(result.status, Status.PASS)
+        self.assertFalse((self.root / "reports" / "excluded.md").exists())
 
 
 if __name__ == "__main__":

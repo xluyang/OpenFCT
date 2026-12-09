@@ -12,13 +12,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .case import BaseCase, CaseContext
+from .case import BaseCase, CaseContext, ContextFactory
 from .channel import Channel, MockChannel, NullChannel
-from .config import load_config
+from .config import case_filter_rules, load_config
 from .criteria import apply_criteria, validate_criteria_config
 from .db import add_case, begin_run, finish_run, init_db
 from .models import CaseResult, Status
-from .registry import REGISTRY, Registry, discover_cases, plan_cases, select_cases
+from .registry import (
+    REGISTRY,
+    Registry,
+    case_matches_rule,
+    discover_cases,
+    filter_cases_by_config,
+    plan_cases,
+    select_cases,
+)
 from .report import aggregate_status, render_markdown, render_text, save_markdown
 from .runner import Runner
 from .schema import validate_case_config
@@ -39,7 +47,9 @@ class SessionOptions:
     validate_config: bool = True
     use_db: bool = True
     parallel: int = 1
+    preflight_abort: bool = True
     channel_factory: Callable[[], Channel] | None = None
+    context_factory: ContextFactory | None = None
 
 
 @dataclass
@@ -47,6 +57,8 @@ class Plan:
     cases: list[type[BaseCase]] = field(default_factory=list)
     rows: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    #: 被 config.run.enabled_cases/disabled_cases 过滤掉的用例 id
+    skipped: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -126,6 +138,17 @@ class Session:
             self.plan = plan
             return plan
 
+        allow, deny = case_filter_rules(self.cfg)
+        for key, rules in (("enabled_cases", allow), ("disabled_cases", deny)):
+            for rule in rules:
+                if not any(
+                    case_matches_rule(cls, rule)
+                    for cls in self.registry.values()
+                ):
+                    plan.errors.append(
+                        f"config.run.{key} 未匹配任何用例: {rule}"
+                    )
+
         tokens = (
             list(self.registry.keys())
             if self.opts.select_all
@@ -139,7 +162,9 @@ class Session:
         plan.errors.extend(f"未识别的用例: {token}" for token in unknown)
         if not self.opts.include_human:
             cases = [cls for cls in cases if not cls.human]
-        if not cases:
+        cases, config_skipped = filter_cases_by_config(cases, self.cfg)
+        plan.skipped.extend(config_skipped)
+        if not cases and not config_skipped:
             plan.errors.append("没有可执行的用例")
 
         rows, conflicts = plan_cases(cases)
@@ -201,15 +226,24 @@ class Session:
             },
         )
 
-        # 环境预检：任何一条不成立都整批不跑，属于“这次没测成”。
+        # 环境预检：默认整批中止；适配器可改为只跳过受影响的用例。
         problems: list[str] = []
+        preflight_skips: dict[str, str] = {}
         for cls in plan.cases:
             try:
                 items = self._preflight_problems(cls, self.cfg)
             except Exception as exc:
-                problems.append(f"{cls.id} 预检异常: {type(exc).__name__}: {exc}")
+                reason = f"{cls.id} 预检异常: {type(exc).__name__}: {exc}"
+                if self.opts.preflight_abort:
+                    problems.append(reason)
+                else:
+                    preflight_skips[cls.id] = reason
                 continue
-            problems.extend(f"{cls.id}: {item}" for item in items)
+            reasons = [f"{cls.id}: {item}" for item in items]
+            if reasons and not self.opts.preflight_abort:
+                preflight_skips[cls.id] = "; ".join(reasons)
+            else:
+                problems.extend(reasons)
         if problems:
             self.emit(
                 "run_end",
@@ -243,14 +277,18 @@ class Session:
                 validate_config=self.opts.validate_config,
                 judge=self._judge,
                 emit=self.emit,
+                context_factory=self.opts.context_factory,
             )
             if self.opts.parallel > 1:
                 factory = self.opts.channel_factory or (lambda: self._make_channel())
                 results = runner.run_parallel(
-                    plan.cases, factory, stop_on_fail=self.opts.stop_on_fail
+                    plan.cases,
+                    factory,
+                    stop_on_fail=self.opts.stop_on_fail,
+                    preflight_skips=preflight_skips,
                 )
             else:
-                results = runner.run(plan.cases)
+                results = runner.run(plan.cases, preflight_skips=preflight_skips)
             if run_id is not None:
                 for seq, result in enumerate(results):
                     add_case(run_id, result, seq, self.opts.db_path)

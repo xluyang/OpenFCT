@@ -22,7 +22,7 @@ class C(BaseCase):
     def preflight(cfg):
         return ["设备未连接", "串口被占用"]
     def run(self, ctx):
-        ctx.check("不会执行", True)
+        raise RuntimeError("预检失败的用例不应执行")
 '''
 
 INTERRUPT_CASE = '''from openfct import BaseCase, register
@@ -166,6 +166,29 @@ class TestSession(unittest.TestCase):
         self.assertTrue(result.environment_error)
         self.assertEqual(result.cases, [])
         self.assertIn("设备未连接", result.error)
+
+    def test_case_scope_preflight_skips_only_blocked_case(self):
+        (self.root / "pre.py").write_text(PREFLIGHT_CASE, encoding="utf-8")
+        (self.root / "ok.py").write_text(
+            "from openfct import BaseCase, register\n"
+            "@register('OK-001')\n"
+            "class C(BaseCase):\n"
+            "    def run(self, ctx): ctx.check('ok', True)\n",
+            encoding="utf-8",
+        )
+        opts = SessionOptions(
+            case_dirs=[self.root],
+            select_all=True,
+            use_db=False,
+            preflight_abort=False,
+        )
+        session = Session(opts)
+        self.assertTrue(session.prepare().ok)
+        result = session.run()
+        statuses = {item.case_id: item.status for item in result.cases}
+        self.assertEqual(statuses["PRE-001"], Status.SKIP)
+        self.assertEqual(statuses["OK-001"], Status.PASS)
+        self.assertEqual(result.status, Status.SKIP)
 
     def test_run_events_carry_stable_payloads(self):
         session = self._session()

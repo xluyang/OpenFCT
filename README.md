@@ -7,12 +7,13 @@
 
 ---
 
-## 当前状态：v0.1.0，可投入使用的内核
+## 当前状态：v0.2.0b1，第一个公开 Beta
 
 框架内核与配套工程已落地：用例注册、`Session` 编排层、执行器、判据引擎、
 结构化事件、环境预检、批次编排与并行调度、报告、三级结果落库、JUnit/TAP 导出、
-CLI。`SshChannel` / `SerialChannel` 两个参考适配器与板端 `harness.sh` 已就绪，
-全部以离线方式验证。**在特定硬件上投产前，仍建议先做一次实机适配验证**。
+CLI。`SshChannel` / `SerialChannel` 两个参考适配器与板端 `harness.sh` 已就绪。
+一个独立私有硬件适配项目已经通过 SSH、UART 和 CAN 真机验证，证明核心编排、
+设备部署、逐项判定和报告链路可以落地；公共 Channel 契约仍需要第二套脱敏适配器。
 
 | 阶段 | 状态 |
 |---|---|
@@ -21,8 +22,13 @@ CLI。`SshChannel` / `SerialChannel` 两个参考适配器与板端 `harness.sh`
 | 参考适配器（`SshChannel` / `SerialChannel` / `MockChannel`） | ✅ |
 | 批次编排 + 并行调度 + JUnit/TAP 导出 | ✅ |
 | 板端 `harness.sh` 参考实现（含 `on_exit` 清理钩子） | ✅ 当前 |
-| 实机适配验证（建议投产前做） | ⬜ 建议 |
-| 首次发布 | ✅ v0.1.0 |
+| 独立硬件项目实机验证（SSH / UART / CAN） | ✅ |
+| 公共 Channel 第二适配器 | ⬜ 建议 |
+| 首次发布 / 当前 Beta | ✅ v0.1.0 / v0.2.0b1 |
+
+0.2 Beta 新增了适配器所需的扩展缝：`ContextFactory`、运行级用例白/黑名单、
+逐用例预检范围、批次默认值、真实计划预览、配置排除步骤、不可变报告目录，
+以及默认拒绝未知 SSH 主机密钥的安全策略。
 
 ## 它解决什么问题
 
@@ -48,7 +54,7 @@ CLI。`SshChannel` / `SerialChannel` 两个参考适配器与板端 `harness.sh`
 
 ```bash
 python -m pip install -e .                       # 可选，装出 openfct 命令
-python -m unittest discover -s tests             # 99 项单测
+python -m unittest discover -s tests             # 119 项单测
 python -m openfct.cli --selftest               # 13 项框架自检
 python -m openfct.cli --cases-dir examples/cases --case DEMO-001 \
     --config examples/config.json --no-db        # 离线跑一条示例

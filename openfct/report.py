@@ -9,7 +9,7 @@ from .models import CaseResult, Status
 
 
 def aggregate_status(results: Iterable[CaseResult]) -> Status:
-    """批次状态：任一 ERROR → ERROR；否则任一 FAIL → FAIL；全 SKIP → SKIP。"""
+    """批次状态：任一 ERROR → ERROR；否则 FAIL → FAIL；否则 SKIP → SKIP。"""
     items = list(results)
     if not items:
         return Status.SKIP
@@ -18,7 +18,7 @@ def aggregate_status(results: Iterable[CaseResult]) -> Status:
         return Status.ERROR
     if Status.FAIL in statuses:
         return Status.FAIL
-    if statuses == {Status.SKIP}:
+    if Status.SKIP in statuses:
         return Status.SKIP
     return Status.PASS
 
@@ -45,7 +45,13 @@ def render_markdown(results: Iterable[CaseResult], title: str = "测试报告") 
         "|---|---|---|---:|---:|---|",
     ]
     for item in items:
-        detail = item.error.replace("|", "\\|")
+        details = [item.error] if item.error else []
+        details.extend(
+            f"{check.name}: {check.detail}" if check.detail else check.name
+            for check in item.checks
+            if not check.ok
+        )
+        detail = "; ".join(details).replace("|", "\\|")
         lines.append(
             f"| {item.case_id} | {item.title} | {item.status.value} | "
             f"{item.passed}/{len(item.checks)} | {item.duration:.1f} | {detail} |"

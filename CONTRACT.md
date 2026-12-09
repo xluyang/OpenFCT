@@ -2,7 +2,7 @@
 
 本文定义适配者与框架之间的边界。**契约变更必须先提 issue 讨论**——它影响所有已有实现。
 
-版本：draft-1（2026-12-08）。三条契约的状态不同，见每节末尾的"成熟度"。
+版本：draft-2（2026-12-10）。三条契约的状态不同，见每节末尾的"成熟度"。
 
 ---
 
@@ -53,7 +53,7 @@ class DemoCase(BaseCase):
 | `order` | 排序键；同值按 id 字典序兜底 |
 | `tags` | 支持 `--case` 精确 id → 标签 → id 前缀三级匹配 |
 | `needs_transport` | 声明是否占用框架主通道；占用时由框架协调资源 |
-| `preflight(cfg)` | 类级环境预检（写成 staticmethod/classmethod）。返回 `None` 或空列表表示可跑；返回字符串或字符串列表表示拒绝原因。任何一条不成立：整批不执行，记“环境不成立”，不算 FAIL/ERROR |
+| `preflight(cfg)` | 类级环境预检（写成 staticmethod/classmethod）。返回 `None` 或空列表表示可跑；返回字符串或字符串列表表示拒绝原因。默认整批中止；适配器可设置 `preflight_abort=False`，只把受影响的用例记为 SKIP |
 | `setup(ctx)` | 建连接、准备资源；`ctx.skip()` 表示环境问题，不算失败 |
 | `run(ctx)` | 执行并逐条 `ctx.check()` |
 | `teardown(ctx)` | 恢复现场（可选） |
@@ -116,7 +116,7 @@ class Channel:
 
 ### 预检约定
 
-- 需要独占资源的 case 必须声明 `preflight_ports` 之类的前置条件，让框架在开跑前检查占用。
+- 需要独占资源的 case 应在 `preflight(cfg)` 中检查前置条件；开跑前由框架统一汇总。
 - 连不上设备是**环境问题**，用例应 `ctx.skip()`，不是 FAIL。
 
 ### 成熟度

@@ -1,8 +1,16 @@
 """openfct —— 与硬件无关的测试框架内核。"""
 
-from .batch import BatchResult, BatchStep, load_batch, run_batch, run_batch_file
-from .case import BaseCase, CaseContext
+from .batch import (
+    BatchResult,
+    BatchStep,
+    load_batch,
+    plan_batch,
+    run_batch,
+    run_batch_file,
+)
+from .case import BaseCase, CaseContext, ContextFactory
 from .channel import Channel, MockChannel, NullChannel
+from .config import case_filter_rules
 from .criteria import (
     apply_criteria,
     criteria_for,
@@ -12,7 +20,14 @@ from .criteria import (
 )
 from .junit import render_junit, save_junit
 from .models import CaseResult, Check, SkipCase, Status
-from .registry import REGISTRY, discover_cases, plan_cases, register, select_cases
+from .registry import (
+    REGISTRY,
+    discover_cases,
+    filter_cases_by_config,
+    plan_cases,
+    register,
+    select_cases,
+)
 from .runner import Runner
 from .schema import Param, resolve_params, validate_case_config
 from .serial_channel import SerialChannel
@@ -20,7 +35,7 @@ from .session import Plan, RunResult, Session, SessionOptions
 from .ssh_channel import SshChannel
 from .tap import render_tap, save_tap
 
-__version__ = "0.1.0"
+__version__ = "0.2.0b1"
 
 __all__ = [
     "BatchResult",
@@ -28,6 +43,7 @@ __all__ = [
     "REGISTRY",
     "BaseCase",
     "CaseContext",
+    "ContextFactory",
     "CaseResult",
     "Channel",
     "Check",
@@ -44,11 +60,14 @@ __all__ = [
     "SkipCase",
     "Status",
     "apply_criteria",
+    "case_filter_rules",
     "criteria_for",
     "discover_cases",
     "evaluate",
+    "filter_cases_by_config",
     "parse_measures",
     "load_batch",
+    "plan_batch",
     "render_junit",
     "render_tap",
     "save_junit",

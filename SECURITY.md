@@ -10,8 +10,8 @@
 
 - openfct 的用例是 Python 代码，框架按设计会加载并执行它们。请只运行
   你信任的用例仓库，生产环境应自行做代码评审。
-- `SshChannel` 默认接受未知主机密钥（AutoAddPolicy），仅用于快速接入。
-  生产环境必须改用 known_hosts 或固定 host key 策略。
+- `SshChannel` 默认加载系统 known_hosts 并拒绝未知主机密钥。只有在受控环境中
+  显式设置 `allow_unknown_host_key=True` 才会使用 AutoAddPolicy。
 - 本地覆盖文件（`*.local.json`）可存放凭据，已在 `.gitignore` 排除；
   请确认它不会进入版本库或分发物。
 - 板端脚本通过通道上传执行，通道本身的安全（SSH 认证、串口物理访问）

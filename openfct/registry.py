@@ -12,6 +12,8 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .config import case_filter_rules
+
 if TYPE_CHECKING:
     from .case import BaseCase
 
@@ -168,6 +170,42 @@ def select_cases(
     return order_cases(classes), unknown
 
 
+def case_matches_rule(cls: type[BaseCase], rule: str) -> bool:
+    """用例是否命中一条 id / 标签 / 前缀规则。"""
+    token = str(rule).lower()
+    case_id = str(getattr(cls, "id", "")).lower()
+    if case_id == token or case_id.startswith(token):
+        return True
+    return any(str(tag).lower() == token for tag in (getattr(cls, "tags", ()) or ()))
+
+
+def filter_cases_by_config(
+    cases: Iterable[type[BaseCase]], cfg: Mapping[str, Any] | None
+) -> tuple[list[type[BaseCase]], list[str]]:
+    """按 config.run.enabled_cases/disabled_cases 过滤，返回 (保留, 被过滤的 id)。
+
+    enabled 留空 = 全部允许；disabled 再从中扣除。无规则时原样返回，
+    保证旧配置零行为变化。
+    """
+    items = list(cases)
+    allow, deny = case_filter_rules(cfg)
+    if not allow and not deny:
+        return items, []
+    kept = [
+        cls
+        for cls in items
+        if (not allow or any(case_matches_rule(cls, rule) for rule in allow))
+        and not any(case_matches_rule(cls, rule) for rule in deny)
+    ]
+    kept_ids = {str(getattr(cls, "id", "")) for cls in kept}
+    skipped = [
+        str(getattr(cls, "id", cls.__name__))
+        for cls in items
+        if str(getattr(cls, "id", "")) not in kept_ids
+    ]
+    return kept, skipped
+
+
 def plan_cases(
     cases: Iterable[type[BaseCase]],
 ) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
@@ -198,7 +236,9 @@ def plan_cases(
 __all__ = [
     "REGISTRY",
     "Registry",
+    "case_matches_rule",
     "discover_cases",
+    "filter_cases_by_config",
     "order_cases",
     "plan_cases",
     "register",
